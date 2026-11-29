@@ -22,6 +22,7 @@
         config.flake.modules.nixos.fstrim
         config.flake.modules.nixos.bolt
         config.flake.modules.nixos.thermald
+        config.flake.modules.nixos.intel-lpmd
         config.flake.modules.nixos.fwupd
 
         # networking
@@ -80,6 +81,7 @@
         config.flake.modules.nixos.paseo
         config.flake.modules.nixos.nix-ld
         config.flake.modules.nixos.man
+        config.flake.modules.nixos.sshfs
 
         # user
         config.flake.modules.nixos.yuxqiu
@@ -120,7 +122,7 @@
         config.flake.modules.homeManager.flatpak
         config.flake.modules.homeManager.handy
         config.flake.modules.homeManager.headup
-        config.flake.modules.homeManager.hister
+        config.flake.modules.homeManager.nogon
         config.flake.modules.homeManager.idescriptor
         config.flake.modules.homeManager.loupe
         config.flake.modules.homeManager.niri
@@ -130,6 +132,7 @@
         config.flake.modules.homeManager.pointer
         config.flake.modules.homeManager.quicksnip
         config.flake.modules.homeManager.sioyek
+        config.flake.modules.homeManager.folio
         config.flake.modules.homeManager.stylix
         config.flake.modules.homeManager.gtk
         config.flake.modules.homeManager.qt

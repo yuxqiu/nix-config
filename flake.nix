@@ -3,7 +3,7 @@
 
   inputs = {
     # Common
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     systems.url = "github:nix-systems/triplet";
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
@@ -96,8 +96,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-utils.inputs.systems.follows = "systems";
     };
-    hister = {
-      url = "github:asciimoo/hister?ref=v0.22.0";
+    nogon = {
+      url = "github:asciimoo/nogon?ref=v0.22.0";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
     };

@@ -26,6 +26,10 @@
           max-free = 5 * 1024 * 1024 * 1024;
         };
 
+        # Delete build logs (/nix/var/log/nix/drvs) not written for 30 days;
+        # a month of logs is enough to debug recent builds.
+        buildLogRetention = "30d";
+
         gc = {
           automatic = true;
           dates = "weekly";

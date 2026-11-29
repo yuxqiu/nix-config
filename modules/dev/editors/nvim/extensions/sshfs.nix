@@ -1,5 +1,10 @@
 { inputs, ... }:
 {
+  # sshfs.nvim mounts as the user, which needs the setuid fusermount3 wrapper.
+  flake.modules.nixos.sshfs = {
+    programs.fuse.enable = true;
+  };
+
   flake.modules.homeManager.nvim =
     { pkgs, ... }:
     let

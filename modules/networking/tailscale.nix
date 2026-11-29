@@ -130,7 +130,7 @@
           '';
           example = lib.literalExpression ''
             {
-              hister = {
+              nogon = {
                 endpoints = {
                   "https:4433" = "http://127.0.0.1:4433";
                 };

@@ -11,6 +11,7 @@
           add_freetext_bookmark = "bf";
           add_marked_bookmark = "bm";
           _print = "<C-p>";
+          embed_annotations = "<C-s>";
         };
         config = {
           check_for_updates_on_startup = "0";

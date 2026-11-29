@@ -1,17 +1,17 @@
 { inputs, ... }:
 {
-  flake.modules.homeManager.hister =
+  flake.modules.homeManager.nogon =
     { config, ... }:
     {
       persistence.directories = [
         {
-          directory = ".local/state/hister";
+          directory = ".local/state/nogon";
           mode = "0750";
         }
       ];
-      imports = [ inputs.hister.homeModules.hister ];
+      imports = [ inputs.nogon.homeModules.nogon ];
 
-      services.hister = {
+      services.nogon = {
         enable = true;
         settings = {
           app = {
@@ -46,7 +46,7 @@
       };
 
       programs.firefox.policies = {
-        # Install hister firefox extension
+        # Install the nogon firefox extension
         # Manual config is still needed for the server url in the extension
         ExtensionSettings = {
           "{f0bda7ce-0cda-42dc-9ea8-126b20fed280}" = {
@@ -57,10 +57,10 @@
         SearchEngines = {
           Add = [
             {
-              Name = "hister";
-              URLTemplate = "${config.services.hister.settings.server.base_url}/?q={searchTerms}";
-              IconURL = "${config.services.hister.settings.server.base_url}/static/logo.png";
-              Alias = "hister";
+              Name = "nogon";
+              URLTemplate = "${config.services.nogon.settings.server.base_url}/?q={searchTerms}";
+              IconURL = "${config.services.nogon.settings.server.base_url}/static/logo.png";
+              Alias = "nogon";
             }
           ];
         };

@@ -13,6 +13,8 @@
       ];
       services.usbmuxd.enable = true;
 
+      # ifuse mounts as the user through the setuid fusermount3 wrapper.
+      programs.fuse.enable = true;
       programs.fuse.userAllowOther = true;
 
       environment.systemPackages = [

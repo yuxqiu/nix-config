@@ -3,7 +3,7 @@ let
 in
 {
   flake.modules.nixos.cedrus = {
-    services.tailscale.serve.services.hister.endpoints = {
+    services.tailscale.serve.services.nogon.endpoints = {
       "https:${port}" = "http://127.0.0.1:${port}";
     };
   };
@@ -11,7 +11,7 @@ in
   flake.modules.homeManager.cedrus =
     { config, ... }:
     {
-      services.hister.settings.server = {
+      services.nogon.settings.server = {
         address = "127.0.0.1:${port}";
         base_url = "https://${config.tailnet.cedrus}:${port}";
       };
