@@ -147,12 +147,12 @@
         config.flake.modules.homeManager.agents
         config.flake.modules.homeManager.agentsview
         config.flake.modules.homeManager.herdr
-        config.flake.modules.homeManager.hunk
         config.flake.modules.homeManager.geminicommit
         config.flake.modules.homeManager.opencodecommit
         config.flake.modules.homeManager.paseo
 
         # dev
+        config.flake.modules.homeManager.review
         config.flake.modules.homeManager.editorconfig
         config.flake.modules.homeManager.languages
         config.flake.modules.homeManager.nvim
