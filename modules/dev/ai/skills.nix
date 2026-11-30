@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   flake.modules.homeManager.skills =
     {
@@ -61,6 +62,9 @@
             hash = "sha256-ej0ATi0BWaAx+83dBwgCQxr9J2L2qEwKhUIeIRJ03Go=";
           }
         }/skills/engineering";
+
+        skills.sources.multi-agent-research =
+          inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.multi-agent-research;
 
         # The shared location several agents also read.
         skills.destinations.agents = ".agents/skills";

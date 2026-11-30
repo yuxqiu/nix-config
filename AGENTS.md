@@ -16,6 +16,8 @@ Hosts are declared under `configurations.nixos` in `profiles/hosts/<host>/defaul
 nix build .#nixosConfigurations.<host>.config.system.build.toplevel --no-link --print-out-paths 2>/dev/null
 ```
 
+Build-check only hosts whose architecture matches this machine (`nix eval --raw .#nixosConfigurations.<host>.pkgs.stdenv.hostPlatform.system` vs `nix eval --raw --impure --expr builtins.currentSystem`). A host of another architecture builds under emulation: slow, and it leaves gigabytes of unrooted paths in the store. Check such a host only when the change can't be verified otherwise (e.g. it touches only that host or an architecture-specific package), and ask the user first. When skipping it, say so and build just the changed package for its system if needed (`nix build .#packages.<system>.<name>`). After a cross-architecture check, delete what it left: unrooted outputs in its closure (`nix-store -qR --include-outputs <toplevel drvPath>` intersected with `nix-store --gc --print-dead`, then `nix store delete --skip-live`).
+
 **Key conventions**:
 - Module files go under `modules/` and are auto-discovered by `import-tree`.
 - `globals/` holds flake-wide facts (`identity`, `tailnet`): each file declares a top-level option on `generic.base` and sets it, so every config reads `config.identity` / `config.tailnet` without importing anything. Keep it to facts about the owner and the machines.

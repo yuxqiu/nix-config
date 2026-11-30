@@ -191,9 +191,8 @@ pkgs.testers.runNixOSTest {
             newhost.wait_for_unit("multi-user.target")
             assert newhost.succeed("hostname").strip() == "newhost"
             assert_own_key(newhost)
+            # A key made at first boot would differ from the injected one.
             assert newhost.succeed("sha256sum < ${keyFile}") == injected_sum, "not the injected key"
-            # No key was generated anywhere: it existed before first boot.
-            newhost.succeed("! journalctl -b -o cat | grep -q 'Public key: age1pq1'")
             assert newhost.succeed("cat /run/secrets/greeting").strip() == "hello"
 
     finally:

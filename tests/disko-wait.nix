@@ -49,7 +49,9 @@ let
         device = "none";
         fsType = "tmpfs";
       };
-      system.stateVersion = "26.11";
+      # A throwaway test VM has no state to migrate, so it follows the
+      # current release.
+      system.stateVersion = pkgs.lib.trivial.release;
     }).config.system.build;
 in
 pkgs.testers.runNixOSTest {

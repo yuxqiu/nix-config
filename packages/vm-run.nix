@@ -28,11 +28,11 @@
 # mounts. The nested namespace maps the caller's uid to the guest user's uid,
 # so mapped files belong to the guest user whatever the host uid is.
 #
-# Mapped directories: QEMU exports one directory, the run's `work`, over 9p;
-# the guest mounts it at `workMount`. Mapping a directory bind-mounts it onto
-# `work/<name>` inside QEMU's private mount namespace, at start or later: the
-# 9p server opens paths when the guest asks, so a later mapping shows up in a
-# running guest. The host never sees these mounts. A helper process
+# Mapped directories: the guest gets one directory, the run's `work`, over
+# virtiofs, and mounts it at `workMount`. Mapping a directory bind-mounts it
+# onto `work/<name>` inside QEMU's private mount namespace, where virtiofsd
+# also runs, at start or later: virtiofsd opens paths when the guest looks
+# them up, so a later mapping shows up in a running guest. The host never sees these mounts. A helper process
 # (argv[0] "vm-run-holder:<run dir>") stays in that mount namespace
 # and its user namespace, the one that may change the mounts, so that
 # `vm-run mount`/`umount` can enter it with nsenter.
@@ -47,9 +47,9 @@
 # VM_RUN_DIR (holds key.pub and work), VM_RUN_CID, VM_RUN_CPU and, when set,
 # VM_RUN_SEED, VM_RUN_CPUS and VM_RUN_MEM.
 #
-# A template may have a seed program (the guest's `vm-run.seed`): vm-run runs
-# it on the host before boot with the run's empty seed directory, which the
-# guest copies into its user's home.
+# A template may have seed programs (the guest's `vm-run.seeds`): vm-run runs
+# each on the host before boot with the run's seed directory, empty at the
+# start, which the guest copies into its user's home.
 {
   lib,
   writeShellApplication,
@@ -64,8 +64,8 @@
   procps,
   systemd,
   util-linux,
-  # Template name -> { runner (`config.microvm.declaredRunner`); seed (a
-  # program or null) }.
+  # Template name -> { runner (the program that starts the VM: its
+  # share servers, then microvm.nix's runner); seeds (a list of programs) }.
   templates ? { },
   # Where the guest mounts the run's `work` directory.
   workMount ? "/work",
@@ -115,7 +115,7 @@ let
     ( exec -a "vm-run-holder:$VM_RUN_DIR" ${bash}/bin/bash -c 'while :; do ${coreutils}/bin/sleep 3600; done' ) &
     cd "$VM_RUN_DIR"
     exec ${util-linux}/bin/unshare --user --map-user=${toString guestUid} --map-group=${toString guestGid} \
-      -- "$runner/bin/microvm-run"
+      -- "$runner"
   '';
 in
 writeShellApplication {
@@ -136,13 +136,21 @@ writeShellApplication {
         lib.mapAttrsToList (name: t: "[${lib.escapeShellArg name}]=${t.runner}\n") templates
       )}
     )
-    declare -A seeds=(
-      ${lib.concatStrings (
-        lib.mapAttrsToList (name: t: "[${lib.escapeShellArg name}]=${lib.getExe t.seed}\n") (
-          lib.filterAttrs (_: t: t.seed != null) templates
-        )
-      )}
-    )
+    # Run template $1's seed programs, each with the seed directory $2.
+    run_seeds() {
+      case $1 in
+        ${lib.concatStrings (
+          lib.mapAttrsToList (name: t: ''
+            ${lib.escapeShellArg name})
+              ${lib.concatMapStrings (program: ''
+                ${lib.escapeShellArg (lib.getExe program)} "$2" \
+                  || die "seed program ${lib.getName program} of '$1' failed"
+              '') t.seeds}
+              ;;
+          '') templates
+        )}
+      esac
+    }
     state_root="''${XDG_CACHE_HOME:-$HOME/.cache}/vm-run"
     ssh_proxy=${systemd}/lib/systemd/systemd-ssh-proxy
 
@@ -341,12 +349,11 @@ writeShellApplication {
 
       ssh-keygen -q -t ed25519 -N "" -C "" -f "$dir/key"
 
-      local seed=""
-      if [ -n "''${seeds[$template]:-}" ]; then
-        seed="$dir/seed"
-        mkdir -m 0700 "$seed"
-        "''${seeds[$template]}" "$seed" || die "seed program of '$template' failed"
-      fi
+      # Every run gets a seed directory; a template without seeds leaves
+      # it empty, and its guest has no seed share to read it.
+      local seed="$dir/seed"
+      mkdir -m 0700 "$seed"
+      run_seeds "$template" "$seed"
 
       # setsid: pasta leads a new process group, so killing the group stops
       # pasta, QEMU and the holder together.
@@ -421,7 +428,16 @@ writeShellApplication {
       instance_alive "$dir" || die "VM '$(basename "$dir")' is not running"
       awk -F'\t' -v n="$name" '$1 == n { found = 1 } END { exit !found }' "$dir/mounts" \
         || die "'$name' is not mapped in $(basename "$dir")"
-      in_mount_namespace "$dir" umount -- "$dir/work/$name"
+      # A virtiofs server keeps open what the guest holds: the guest's own
+      # mount of the directory (virtiofs announces each mapped directory as a
+      # submount) and what it has looked up in it, which keeps the directory
+      # busy. The guest unmounts it, failing while a guest process uses it,
+      # and drops its clean caches to release the rest.
+      local guest_path; guest_path=$(printf '%q' "${workMount}/$name")
+      guest_ssh "$dir" "sudo sh -c 'if mountpoint -q $guest_path; then umount $guest_path; fi && sysctl -q vm.drop_caches=2'" </dev/null \
+        || die "'$name' is in use in the guest (an open file or a working directory there)"
+      in_mount_namespace "$dir" umount -- "$dir/work/$name" \
+        || die "could not unmap '$name'"
       rmdir -- "$dir/work/$name"
       awk -F'\t' -v n="$name" '$1 != n' "$dir/mounts" > "$dir/mounts.new"
       mv -- "$dir/mounts.new" "$dir/mounts"

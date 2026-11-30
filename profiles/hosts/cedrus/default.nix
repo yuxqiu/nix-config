@@ -88,7 +88,7 @@
         config.flake.modules.nixos.cedrus
       ];
       homeManager.username = "yuxqiu";
-      homeManager.stateVersion = "26.11";
+      homeManager.stateVersion = "27.05";
       homeManager.modules = [
         # base
         config.flake.modules.homeManager.base

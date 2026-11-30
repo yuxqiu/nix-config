@@ -63,7 +63,9 @@ let
       users.users.alice.isNormalUser = true;
       networking.hostName = "desktop";
       documentation.enable = false;
-      system.stateVersion = "26.11";
+      # A throwaway test VM has no state to migrate, so it follows the
+      # current release.
+      system.stateVersion = pkgs.lib.trivial.release;
     };
 
   converted =
@@ -93,10 +95,14 @@ let
           # A desktop reads this from sops (`neededForUsers`). The test writes
           # it from the generic system, at the top level that becomes /persist.
           users.users.alice.hashedPasswordFile = "/persist/alice.hash";
-          home-manager.users.alice = {
-            home.stateVersion = "26.11";
-            persistence.directories = [ "Documents" ];
-          };
+          home-manager.users.alice =
+            { config, ... }:
+            {
+              # Home Manager's own release: no state to migrate, and Home
+              # Manager accepts only releases it knows.
+              home.stateVersion = config.home.version.release;
+              persistence.directories = [ "Documents" ];
+            };
         }
       ];
     }).config.system.build.toplevel;
@@ -152,6 +158,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import datetime
+    import json
     import os
     import shutil
 
@@ -241,14 +248,24 @@ pkgs.testers.runNixOSTest {
         with subtest("the converted system shut down without failing to unmount"):
             boot()
             desktop.succeed("findmnt -n -o FSTYPE / | grep -x tmpfs")
-            previous = desktop.succeed("journalctl -b -1 -o cat")
-            # The kept journal must cover that boot's shutdown for the absence
-            # of the message to mean anything.
-            assert "Journal stopped" in previous, "the previous boot's shutdown is not in the journal"
-            assert "Failed unmounting" not in previous, "the previous shutdown failed to unmount a filesystem"
+            # systemd's record of each finished stop job in the previous boot
+            # (a job's start is logged too, without a result).
+            stops = [
+                json.loads(line)
+                for line in desktop.succeed(
+                    "journalctl -b -1 -o json --output-fields=UNIT,JOB_RESULT JOB_TYPE=stop"
+                ).splitlines()
+            ]
+            mounts = [s for s in stops if s.get("UNIT", "").endswith(".mount") and "JOB_RESULT" in s]
+            # The kept journal must cover the unmounts for their results to
+            # mean anything.
+            assert any(s["JOB_RESULT"] == "done" for s in mounts), "no unmount of the previous boot is in the journal"
+            failed = [s["UNIT"] for s in mounts if s["JOB_RESULT"] != "done"]
+            assert not failed, f"the previous shutdown failed to unmount: {failed}"
 
         with subtest("the previous generation still boots the old root"):
-            entry = desktop.succeed("grep -l '^version Generation 1 ' /boot/loader/entries/*.conf").strip()
+            # Found by the system it boots, not by the entry's wording.
+            entry = desktop.succeed("grep -lF 'init=${generic}/init' /boot/loader/entries/*.conf").strip()
             desktop.succeed(f"bootctl set-oneshot {os.path.basename(entry)}")
             desktop.shutdown()
             boot()

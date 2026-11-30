@@ -104,7 +104,7 @@
     # Only for its NixOS module; the package comes from nixpkgs, so keep the
     # tag in step with nixpkgs' paseo version.
     paseo = {
-      url = "github:getpaseo/paseo?ref=v0.18.1";
+      url = "github:getpaseo/paseo?ref=v0.18.2";
       flake = false;
     };
     # Follows main: the last release (v0.5.0, 2024-04) predates the runner's
@@ -124,7 +124,7 @@
       inputs.rust-overlay.follows = "rust-overlay";
     };
     lig = {
-      url = "github:KevenGoncalves/lig?ref=v1.4.4";
+      url = "github:KevenGoncalves/lig?ref=v1.4.5";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     headup = {

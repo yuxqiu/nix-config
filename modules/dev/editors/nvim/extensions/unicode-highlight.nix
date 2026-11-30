@@ -20,7 +20,7 @@
           auto_enable = true,
           filetypes = {},
           excluded_filetypes = {
-            "help", "qf", "terminal", "snacks_terminal", "markdown", "text"
+            "help", "qf", "terminal", "snacks_terminal", "markdown", "text", "lean"
           },
           debounce_ms = 35,
         })

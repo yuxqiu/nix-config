@@ -69,13 +69,13 @@ in
     in
     {
       programs.vm-run.templates.agent =
-        { config, lib, ... }:
+        { config, ... }:
         {
           imports = [ inputs.home-manager.nixosModules.home-manager ];
 
           vm-run = {
             internet = true;
-            inherit seed;
+            seeds = [ seed ];
           };
 
           microvm = {

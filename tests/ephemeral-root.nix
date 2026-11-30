@@ -79,20 +79,24 @@ pkgs.testers.runNixOSTest {
         }
       ];
       home-manager.sharedModules = [ genericBase ];
-      home-manager.users.alice = {
-        home.stateVersion = "26.11";
-        persistence.directories = [ "kept" ];
-        # Not on the persistent filesystem at first boot.
-        persistence.files = [ "kept-file" ];
-        # A Home Manager file inside a kept directory, and one outside.
-        home.file."kept/managed".text = "inside";
-        home.file."kept/other".text = "other";
-        # Replaced before the reboot by a foreign symlink and by a regular
-        # file whose backup name is already taken.
-        home.file."kept/forced-link".text = "declared";
-        home.file."kept/forced-file".text = "declared";
-        home.file.".config/managed".text = "outside";
-      };
+      home-manager.users.alice =
+        { config, ... }:
+        {
+          # Home Manager's own release: no state to migrate, and Home Manager
+          # accepts only releases it knows.
+          home.stateVersion = config.home.version.release;
+          persistence.directories = [ "kept" ];
+          # Not on the persistent filesystem at first boot.
+          persistence.files = [ "kept-file" ];
+          # A Home Manager file inside a kept directory, and one outside.
+          home.file."kept/managed".text = "inside";
+          home.file."kept/other".text = "other";
+          # Replaced before the reboot by a foreign symlink and by a regular
+          # file whose backup name is already taken.
+          home.file."kept/forced-link".text = "declared";
+          home.file."kept/forced-file".text = "declared";
+          home.file.".config/managed".text = "outside";
+        };
       # The same system with a file and a directory added to the keep list
       # after a program created them; the directory's parent is new too.
       specialisation.added.configuration.home-manager.users.alice.persistence = {
@@ -107,6 +111,7 @@ pkgs.testers.runNixOSTest {
         pkgs.age
         pkgs.sops
         pkgs.mkpasswd
+        pkgs.jq
       ];
     };
 
@@ -126,7 +131,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("UID allocation is kept, mounted before activation creates users"):
         machine.succeed("findmnt -n /var/lib/nixos")
-        machine.succeed("grep -q '\"alice\"' ${storage}/var/lib/nixos/uid-map")
+        machine.succeed("jq -e 'has(\"alice\")' ${storage}/var/lib/nixos/uid-map")
         uids = machine.succeed("getent passwd | cut -d: -f1,3 | sort")
 
     with subtest("a kept directory has its declared owner and mode on both sides"):
@@ -218,7 +223,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("Home Manager's declared files win over planted ones"):
         machine.succeed("su alice -c 'grep -x declared ~/kept/forced-link'")
-        machine.succeed("su alice -c 'readlink ~/kept/forced-link' | grep -- '-home-manager-files/'")
+        # A link into the store, not the planted one into ~/kept.
+        machine.succeed("su alice -c 'readlink ~/kept/forced-link' | grep '^/nix/store/'")
         machine.succeed("su alice -c 'grep -x declared ~/kept/forced-file'")
         machine.succeed("su alice -c 'grep -x planted ~/kept/forced-file.hm-bak'")
 

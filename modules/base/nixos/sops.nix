@@ -66,6 +66,7 @@
             chmod 0755 ${keyDir}
             if [ ! -f ${keyFile} ]; then
               ${pkgs.age}/bin/age-keygen -pq -o ${keyFile}
+              echo "generate-pq-age-key: made ${keyFile}"
             fi
             # Rewritten when empty too, e.g. left by an interrupted write.
             if [ ! -s ${keyFile}.pub ]; then

@@ -8,13 +8,13 @@
 
 stdenv.mkDerivation rec {
   pname = "opencode-queue";
-  version = "2.1.0";
+  version = "2.2.0";
 
   src = fetchFromGitHub {
     owner = "mirsella";
     repo = "opencode-queue";
     rev = "v${version}";
-    hash = "sha256-DYHYlg+YUs3lud+QwRcpw6EDuvEDw2Vr0fNwP6mUNfw=";
+    hash = "sha256-cryjM+EsZOufO52GOSyzF8VffjhzRWj0xtRl+EbfV6o=";
   };
 
   passthru.nodeModules = stdenv.mkDerivation {
@@ -43,7 +43,7 @@ stdenv.mkDerivation rec {
     # (core-linux-x64 / core-linux-arm64), so the output differs per system.
     outputHash =
       {
-        x86_64-linux = "sha256-XkIvUIknx/7OFBrQPI+4IJh85m5eSFr+F/5uZy65PcA=";
+        x86_64-linux = "sha256-V8Km8QV+5MY3/oPkB8d28dqvWaFyeKijJxmJ4sKKK38=";
         aarch64-linux = "sha256-6f/TCV6dZJ3b6ldUJnOVeUkY5Xd/Vkrw05WUALCaiuY=";
       }
       .${stdenv.hostPlatform.system}

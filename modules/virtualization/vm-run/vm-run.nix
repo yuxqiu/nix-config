@@ -27,13 +27,35 @@
         # An address no network uses; pasta answers DNS on it.
         guestDns = "169.254.1.1";
       };
-      # Where the run's seed directory (vm-run.seed) is mounted in the guest.
+      # Where the run's seed directory (vm-run.seeds) is mounted in the guest.
       seedMount = "/run/vm-run-seed";
 
+      # A guest's `vm-run.shares`, every one read through this check: a
+      # share's socket path exists only for virtiofs, and QEMU's arguments
+      # need it before NixOS would check an assertion.
+      virtiofsShares =
+        guestConfig:
+        map (
+          share:
+          if share.proto == "virtiofs" then
+            share
+          else
+            throw "vm-run.shares: share `${share.tag}` is not virtiofs; vm-run serves shares with virtiofsd only."
+        ) guestConfig.vm-run.shares;
+
       # Every guest: the per-run plumbing vm-run relies on, and nothing from
-      # the host unless a template adds it (no store share, no host config).
+      # the host unless a template adds it (a share, a seed).
       guestBase =
-        { config, lib, ... }:
+        {
+          config,
+          lib,
+          options,
+          ...
+        }:
+        let
+          shares = virtiofsShares config;
+          microvmShare = options.microvm.shares.type.nestedTypes.elemType;
+        in
         {
           imports = [ inputs.microvm.nixosModules.microvm ];
 
@@ -48,14 +70,34 @@
               type = lib.types.bool;
               description = "Whether the guest gets a network device with internet access (and nothing local; see packages/vm-run.nix).";
             };
-            seed = lib.mkOption {
-              type = lib.types.nullOr lib.types.package;
-              default = null;
+            seeds = lib.mkOption {
+              type = lib.types.listOf lib.types.package;
+              default = [ ];
               description = ''
-                A program vm-run runs on the host, as the calling user, before
-                each boot, with an empty directory as its argument. What it
-                puts there is copied into the guest user's home at boot (paths
-                relative to the home, owner the guest user).
+                Programs vm-run runs on the host, as the calling user, before
+                each boot, each with the same directory, empty at the start,
+                as its argument. What they put there is copied into the guest
+                user's home at boot (paths relative to the home, owner the
+                guest user). Modules each add their own seeds, which write
+                different paths, so their order does not matter.
+              '';
+            };
+            # microvm.nix's own share type, virtiofs by default, but not
+            # `microvm.shares` itself: for those, microvm.nix's runner sizes
+            # the guest's memory when it is built, which `vm-run --mem` could
+            # not change.
+            shares = lib.mkOption {
+              type = lib.types.listOf (
+                microvmShare.substSubModules (
+                  microvmShare.getSubModules ++ [ { proto = lib.mkDefault "virtiofs"; } ]
+                )
+              );
+              default = [ ];
+              description = ''
+                Host directories the guest gets over virtiofs, each served by
+                its own virtiofsd and mounted in the guest. `source` is read
+                by the shell that starts QEMU, so it may name vm-run's per-run
+                variables ($VM_RUN_DIR, $VM_RUN_SEED).
               '';
             };
           };
@@ -79,63 +121,67 @@
               socket = null;
               # Per-run QEMU arguments, from the environment vm-run sets: the
               # vsock device for SSH, the run's public key as a systemd
-              # credential, the run's work directory and the seed as 9p
-              # shares, the CPU
-              # model, and the CPU count and memory when given (for repeated
-              # -cpu, -smp and -m QEMU takes the later value). Devices are the
-              # virtio-mmio (`-device`) variants on QEMU's `microvm` machine
-              # (x86_64), which has no PCI bus, and PCI ones elsewhere
-              # (aarch64's `virt`).
+              # credential, the shares, the memory, the CPU model, and the CPU
+              # count when given (for repeated -cpu, -smp and -m QEMU takes the
+              # later value). Devices are the virtio-mmio (`-device`)
+              # variants on QEMU's `microvm` machine (x86_64), which has no
+              # PCI bus, and PCI ones elsewhere (aarch64's `virt`).
               extraArgsScript =
                 let
                   bus = if config.microvm.qemu.machine == "microvm" then "device" else "pci";
+                  shareArgs = share: ''
+                    args+=" -chardev socket,id=${share.tag},path=${share.socket}"
+                    args+=" -device vhost-user-fs-${bus},chardev=${share.tag},tag=${share.tag}"
+                  '';
                 in
                 "${pkgs.writeShellScript "vm-run-qemu-args" ''
                   args="-device vhost-vsock-${bus},guest-cid=$VM_RUN_CID"
                   args+=" -fw_cfg name=opt/io.systemd.credentials/vm-run.authorized_keys,file=$VM_RUN_DIR/key.pub"
-                  # security_model=none: files keep their owner, which vm-run's
-                  # user namespace shows as the guest user.
-                  # multidevs=remap: the mapped directories are separate
-                  # filesystems, and remapping keeps their inode numbers from
-                  # colliding in the guest.
-                  args+=" -fsdev local,id=work,path=$VM_RUN_DIR/work,security_model=none,multidevs=remap"
-                  args+=" -device virtio-9p-${bus},fsdev=work,mount_tag=work"
-                  if [ -n "''${VM_RUN_SEED:-}" ]; then
-                    args+=" -fsdev local,id=seed,path=$VM_RUN_SEED,security_model=none,readonly=on"
-                    args+=" -device virtio-9p-${bus},fsdev=seed,mount_tag=seed"
-                    args+=" -fw_cfg name=opt/io.systemd.credentials/vm-run.seed,string=1"
-                  fi
+                  ${lib.concatMapStrings shareArgs shares}
+                  # virtiofsd maps the guest's memory, so it must be a shared
+                  # file mapping (virtiofsd README, "Running"), of the run's
+                  # memory size.
+                  mem=''${VM_RUN_MEM:-${toString config.microvm.mem}M}
+                  args+=" -object memory-backend-memfd,id=vm-run-mem,share=on,size=$mem"
+                  args+=" -machine memory-backend=vm-run-mem -m $mem"
                   if [ -n "''${VM_RUN_CPU:-}" ]; then args+=" -cpu $VM_RUN_CPU"; fi
                   if [ -n "''${VM_RUN_CPUS:-}" ]; then args+=" -smp $VM_RUN_CPUS"; fi
-                  if [ -n "''${VM_RUN_MEM:-}" ]; then args+=" -m $VM_RUN_MEM"; fi
                   echo "$args"
                 ''}";
             };
 
             # The work share is always there (vm-run maps directories into
-            # it); the seed share only when the template has a seed, so its
-            # mount waits for the credential vm-run passes along with it.
-            systemd.mounts = [
+            # it); the seed share when the template has seeds.
+            vm-run.shares = [
               {
-                what = "work";
-                where = guest.workMount;
-                type = "9p";
-                options = "trans=virtio,version=9p2000.L";
-                wantedBy = [ "multi-user.target" ];
+                tag = "work";
+                source = "$VM_RUN_DIR/work";
+                mountPoint = guest.workMount;
               }
             ]
-            ++ lib.optional (config.vm-run.seed != null) {
-              what = "seed";
-              where = seedMount;
-              type = "9p";
-              options = "trans=virtio,version=9p2000.L,ro";
-              wantedBy = [ "multi-user.target" ];
-              unitConfig.ConditionCredential = "vm-run.seed";
+            ++ lib.optional (config.vm-run.seeds != [ ]) {
+              tag = "seed";
+              source = "$VM_RUN_SEED";
+              mountPoint = seedMount;
+              readOnly = true;
             };
+            # The host store, like microvm.nix's own store share, is mounted
+            # by the initrd.
+            fileSystems = lib.listToAttrs (
+              map (
+                share:
+                lib.nameValuePair share.mountPoint {
+                  device = share.tag;
+                  fsType = "virtiofs";
+                  options = [ (if share.readOnly then "ro" else "rw") ];
+                  neededForBoot = share.source == "/nix/store";
+                }
+              ) shares
+            );
 
             # Copied rather than used in place, so programs can rewrite them
             # (token refreshes) without touching the host's copies.
-            systemd.services.vm-run-seed = lib.mkIf (config.vm-run.seed != null) {
+            systemd.services.vm-run-seed = lib.mkIf (config.vm-run.seeds != [ ]) {
               wantedBy = [ "multi-user.target" ];
               before = [ "sshd.service" ];
               unitConfig = {
@@ -223,9 +269,10 @@
           };
         };
 
-      # What the launcher needs from a template: its runner and seed program.
+      # What the launcher needs from a template: the program that starts its
+      # VM, and its seed programs.
       launcherTemplate =
-        _name: template:
+        name: template:
         let
           guestConfig =
             (inputs.nixpkgs.lib.nixosSystem {
@@ -234,10 +281,37 @@
                 template
               ];
             }).config;
+          # One virtiofsd per share, as the user QEMU runs as, in QEMU's
+          # namespaces (so it sees the directories vm-run maps into `work`).
+          # vm-run's namespaces already confine it, so it starts no sandbox
+          # of its own. It exits when QEMU disconnects, and vm-run's stop
+          # kills it with QEMU's process group. Each socket is waited for
+          # (polled) before QEMU starts, as QEMU connects at startup.
+          # --announce-submounts: the guest sees filesystems mounted inside a
+          # share (the directories vm-run maps into `work`) as separate ones,
+          # so their inode numbers do not collide.
+          # The flags follow microvm.nix's own virtiofsd-run script.
+          # Socket paths are relative, to the run directory, where both
+          # virtiofsd and QEMU start.
+          startVirtiofsd = share: ''
+            ${lib.getExe pkgs.virtiofsd} --socket-path=${share.socket} \
+              --shared-dir="${share.source}" --sandbox=none --cache=${share.cache} \
+              --announce-submounts ${lib.optionalString share.posixAcl "--posix-acl --xattr"} \
+              ${lib.optionalString share.readOnly "--readonly"} ${lib.escapeShellArgs share.extraArgs} &
+            pid=$!
+            until [ -S ${share.socket} ]; do
+              kill -0 "$pid" 2>/dev/null || { echo "vm-run: virtiofsd for ${share.tag} exited" >&2; exit 1; }
+              sleep 0.05
+            done
+          '';
         in
         {
-          runner = guestConfig.microvm.declaredRunner;
-          inherit (guestConfig.vm-run) seed;
+          runner = pkgs.writeShellScript "vm-run-${name}-start" ''
+            set -eu
+            ${lib.concatMapStrings startVirtiofsd (virtiofsShares guestConfig)}
+            exec ${guestConfig.microvm.declaredRunner}/bin/microvm-run
+          '';
+          inherit (guestConfig.vm-run) seeds;
         };
     in
     {

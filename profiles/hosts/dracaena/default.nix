@@ -35,7 +35,7 @@
         config.flake.modules.nixos.dracaena
       ];
       homeManager.username = "snowflake";
-      homeManager.stateVersion = "26.11";
+      homeManager.stateVersion = "27.05";
       homeManager.modules = [
         # base
         config.flake.modules.homeManager.base-linux

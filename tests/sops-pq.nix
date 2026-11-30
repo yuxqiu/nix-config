@@ -159,7 +159,7 @@ pkgs.testers.runNixOSTest {
         host.fail("runuser -u nobody -- cat ${keyFile}")
         # At first boot the key exists before sops-nix starts installing secrets.
         host.succeed(
-            "made=$(journalctl -b -o cat | grep -n -m1 'Public key: age1pq1' | cut -d: -f1); "
+            "made=$(journalctl -b -o cat | grep -n -m1 -F 'generate-pq-age-key: made ${keyFile}' | cut -d: -f1); "
             "setup=$(journalctl -b -o cat | grep -n -m1 'setting up secrets' | cut -d: -f1); "
             "[ -n \"$made\" ] && [ -n \"$setup\" ] && [ \"$made\" -lt \"$setup\" ]"
         )

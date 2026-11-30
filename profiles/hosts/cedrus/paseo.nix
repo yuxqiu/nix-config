@@ -1,7 +1,4 @@
 { inputs, ... }:
-let
-  port = 6767;
-in
 {
   flake.modules.nixos.cedrus =
     { config, pkgs, ... }:
@@ -9,21 +6,22 @@ in
       # A private node copy for the OpenSnitch rules below to match.
       paseo = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.paseo-standalone;
       paseoBin = "${paseo}/libexec/paseo/paseo";
+      port = toString config.services.paseo.port;
     in
     {
       services.paseo = {
         package = paseo;
         user = "yuxqiu";
-        inherit port;
         hostnames = [ config.tailnet.cedrus ];
-        # The web UI is served by dracaena; let it connect to this daemon.
+        # The web UI is served by dracaena, on the same port (every host keeps
+        # Paseo's default); let it connect to this daemon.
         settings.daemon.cors.allowedOrigins = [
-          "https://${config.tailnet.dracaena}"
+          "https://${config.tailnet.dracaena}:${port}"
         ];
       };
 
       services.tailscale.serve.services.paseo.endpoints = {
-        "https:${toString port}" = "http://127.0.0.1:${toString port}";
+        "https:${port}" = "http://127.0.0.1:${port}";
       };
 
       # Agents run unattended, so nobody answers OpenSnitch prompts: allow the
