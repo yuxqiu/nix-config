@@ -74,6 +74,7 @@
         config.flake.modules.nixos.gpu-screen-recorder
         config.flake.modules.nixos.flatpak
         config.flake.modules.nixos.edgepad
+        config.flake.modules.nixos.cablegram
         config.flake.modules.nixos.nautilus
         config.flake.modules.nixos.weylus
 
@@ -122,6 +123,7 @@
         config.flake.modules.homeManager.flatpak
         config.flake.modules.homeManager.handy
         config.flake.modules.homeManager.headup
+        config.flake.modules.homeManager.cablegram
         config.flake.modules.homeManager.nogon
         config.flake.modules.homeManager.idescriptor
         config.flake.modules.homeManager.loupe

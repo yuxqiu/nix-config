@@ -131,6 +131,10 @@
       url = "github:yuxqiu/headup?ref=v0.5.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    cablegram = {
+      url = "github:yuxqiu/cablegram?ref=v0.1.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =

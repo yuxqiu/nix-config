@@ -102,6 +102,27 @@
         "type": "github"
       }
     },
+    "cablegram": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796107683,
+        "narHash": "sha256-E8AUw8ijdYa2uPksr5cy/DvKeG/sh4HvMqP2tbTQYwo=",
+        "owner": "yuxqiu",
+        "repo": "cablegram",
+        "rev": "81790f62f0422fabc3b332d4a9840c2ffe9f69de",
+        "type": "github"
+      },
+      "original": {
+        "owner": "yuxqiu",
+        "ref": "v0.1.0",
+        "repo": "cablegram",
+        "type": "github"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1789760033,
@@ -884,6 +905,7 @@
     },
     "root": {
       "inputs": {
+        "cablegram": "cablegram",
         "dank-greeter": "dank-greeter",
         "danksearch": "danksearch",
         "disko": "disko",
