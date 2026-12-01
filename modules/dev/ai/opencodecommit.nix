@@ -19,9 +19,14 @@
             exit 1
           fi
 
-          # Keep the built-in read-only agent and deny shell, web and subagents.
-          # A private server is required for this per-invocation config to apply.
-          export OPENCODE_CONFIG_CONTENT='{"agents":{"plan":{"permissions":[{"action":"shell","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"subagent","resource":"*","effect":"deny"}]}}}'
+          # A dedicated agent that may only read files: the diff arrives on
+          # stdin. `read` stays allowed because the free OpenCode Zen models
+          # answer a request with no tools at all with `provider.free-limit`.
+          # Not the built-in `plan` agent: opencode injects a "You are in Plan
+          # mode" message into its sessions, which makes the model answer a
+          # second time with chatter instead of the commit message. A private
+          # server is required for this per-invocation config to apply.
+          export OPENCODE_CONFIG_CONTENT='{"agents":{"commit":{"description":"Writes a commit message for a diff; read-only.","mode":"primary","permissions":[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"}]}}}'
 
           prompt="Write a git commit message for the staged diff on stdin.
           Use Conventional Commits (type(scope): summary), imperative mood.
@@ -49,7 +54,7 @@
           for model in "''${models[@]}"; do
             echo "opencodecommit: using $model" >&2
             run_status=0
-            out=$(printf '%s\n' "$diff" | opencode run --standalone --format json --agent plan -m "$model" "$prompt") || run_status=$?
+            out=$(printf '%s\n' "$diff" | opencode run --standalone --format json --agent commit -m "$model" "$prompt") || run_status=$?
 
             err_type=$(printf '%s\n' "$out" | jq -rs 'map(select(.type == "error"))[0].error.type // empty')
             if [ -n "$err_type" ]; then

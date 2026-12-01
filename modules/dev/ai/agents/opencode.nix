@@ -1,14 +1,9 @@
-{ inputs, ... }:
 {
   flake.modules.homeManager.opencode =
     {
       config,
-      pkgs,
       ...
     }:
-    let
-      opencodeQueue = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.opencode-queue;
-    in
     {
       persistence.directories = [
         ".local/share/opencode"
@@ -39,11 +34,6 @@
           };
         };
       };
-
-      # opencode-queue plugin - queue input until session is idle
-      # https://github.com/mirsella/opencode-queue
-      home.file.".config/opencode/plugins/opencode-queue.js".source =
-        "${opencodeQueue}/lib/opencode-queue/index.js";
 
       skills.destinations.opencode = ".config/opencode/skills";
     };

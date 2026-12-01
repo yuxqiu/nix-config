@@ -110,6 +110,21 @@
             # depends on this.
             system.stateVersion = lib.trivial.release;
 
+            # On every change to its mount table, systemd re-reads the whole
+            # table (src/core/mount.c), so on hosts that mount and unmount
+            # constantly (container runtimes, kubelet volumes, autofs) it
+            # stops reacting after 5 events within 1 s and holds back mount
+            # jobs until the second is over. A guest has a dozen mounts, all
+            # at boot, where the limit protects nothing: its ~10 boot mounts
+            # trip it two or three times, each stalling boot for up to a
+            # second. An interval of 0 turns the limit off
+            # (ratelimit_configured in src/basic/ratelimit.h). systemd reads
+            # it from its own environment (docs/ENVIRONMENT.md), which
+            # ManagerEnvironment= sets before the mount watcher starts; both
+            # the initrd's and the system's manager need it.
+            boot.initrd.systemd.managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_INTERVAL_SEC = "0";
+            systemd.managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_INTERVAL_SEC = "0";
+
             microvm = {
               hypervisor = "qemu";
               # The CPU model: microvm.nix's `-cpu host` here, replaced per run

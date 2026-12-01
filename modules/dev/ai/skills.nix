@@ -14,7 +14,8 @@
       # time: nothing here reads a source while evaluating, so a source may be
       # any package without its build being needed to evaluate the config.
       # A skill is a subdirectory of a source that holds a SKILL.md; two
-      # skills with the same name fail the build.
+      # skills with the same name fail the build. Each entry is a link to the
+      # skill's directory in its source.
       allSkills = pkgs.runCommandLocal "agent-skills" { } ''
         mkdir "$out"
         ${lib.concatStrings (
@@ -28,7 +29,7 @@
                 echo "skills: '$id' from source ${name} clashes with a skill of the same name from another source" >&2
                 exit 1
               fi
-              cp -r "$skill" "$out/$id"
+              ln -s "$skill" "$out/$id"
               found=1
             done
             if [ -z "$found" ]; then
@@ -69,13 +70,17 @@
         # The shared location several agents also read.
         skills.destinations.agents = ".agents/skills";
 
-        # One link per file, so each directory stays a real directory that an
-        # agent can add its own skills to (Codex writes ~/.codex/skills/.system).
+        # One link per skill: each directory stays a real directory that an
+        # agent can add its own skills to (Codex writes ~/.codex/skills/.system),
+        # and activation makes one link per skill rather than per file.
+        # `ignorelinks` makes lndir link each entry of allSkills (a link to a
+        # skill directory) as it is, instead of descending into it.
         home.file = lib.mapAttrs' (_agent: dir: {
           name = dir;
           value = {
             source = allSkills;
             recursive = true;
+            ignorelinks = true;
           };
         }) cfg.destinations;
       };

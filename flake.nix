@@ -132,7 +132,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     cablegram = {
-      url = "github:yuxqiu/cablegram?ref=v0.1.0";
+      url = "github:yuxqiu/cablegram?ref=v0.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
