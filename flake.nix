@@ -104,7 +104,7 @@
     # Only for its NixOS module; the package comes from nixpkgs, so keep the
     # tag in step with nixpkgs' paseo version.
     paseo = {
-      url = "github:getpaseo/paseo?ref=v0.18.2";
+      url = "github:getpaseo/paseo?ref=v0.19.0-beta.1";
       flake = false;
     };
     # Follows main: the last release (v0.5.0, 2024-04) predates the runner's
@@ -132,7 +132,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     cablegram = {
-      url = "github:yuxqiu/cablegram?ref=v0.2.0";
+      url = "github:yuxqiu/cablegram?ref=v0.3.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

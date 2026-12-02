@@ -9,14 +9,14 @@
 
 python3Packages.buildPythonApplication rec {
   pname = "tongs";
-  version = "1.1.1";
+  version = "1.1.2";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "andre-motta";
     repo = "tongs";
     rev = "v${version}";
-    hash = "sha256-8e/7IlM0IkKXcwqvbpcZI7yENWgvMB8nPI3GLCdzmUc=";
+    hash = "sha256-OqctMTF3cesmY88T8vNJRwk1VO8cKhTih7CcWyIGEZ8=";
   };
 
   # hatch-vcs reads the version from git, which the fetched source lacks.

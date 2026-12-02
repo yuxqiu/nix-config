@@ -15,8 +15,8 @@
 
     services.cablegram = {
       enable = true;
-      # Needs GTK 4.24 and a compositor with ext-background-effect-v1
-      # (niri 26.04+); cablegram draws plain cards where that is missing.
+      # Needs a compositor with ext-background-effect-v1 (niri 26.04+);
+      # cablegram draws plain cards where that is missing.
       blur = true;
     };
   };

@@ -38,6 +38,11 @@
         enable = true;
 
         defaultMaximumIdentityLifetime = null;
+
+        askpassword = {
+          enable = true;
+          program = "${pkgs.seahorse}/libexec/seahorse/ssh-askpass";
+        };
       };
 
       systemd.user.services.ssh-agent = {
@@ -46,10 +51,6 @@
           PartOf = [ "graphical-session.target" ];
           After = [ "graphical-session.target" ];
         };
-
-        Service.Environment = [
-          "SSH_ASKPASS=${pkgs.seahorse}/libexec/seahorse/ssh-askpass"
-        ];
       };
 
       systemd.user.services.ssh-agent-suspend-clear = {

@@ -5,8 +5,8 @@
       niri-tweaks-src = pkgs.fetchFromGitHub {
         owner = "heyoeyo";
         repo = "niri_tweaks";
-        rev = "cc1bb125143033206f1784f2483e6c48d2f436c7"; # follow:branch main
-        hash = "sha256-PNGFsN48bPEFk7F/EzMcLutUzlZXNHv58kve4XCzkTU=";
+        rev = "9af823601b5cd33e70d86c7663f4337c388c010a"; # follow:branch main
+        hash = "sha256-QSOKfd1ecJ9KOJa/NOww4iLUnLFo1YOx8HnxSwHJNvg=";
       };
 
       niri-tile-to-n = pkgs.writeShellApplication {
