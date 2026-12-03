@@ -21,6 +21,12 @@
           # niri's Mod is Alt and Mod+R switches column width, so the default
           # Alt+R never reaches the terminal.
           keys.folder_history = [ "ctrl-alt-r" ];
+          # zoxide's own completion handles these. With lig's popup also open, the
+          # Enter after a Tab-completed `z dir ` picks a subfolder instead of running.
+          behavior.disabled_commands = [
+            "z"
+            "zi"
+          ];
           # Stylix palette, but keep the terminal's own background (and its
           # opacity/blur), as in fzf.nix.
           colors = {
