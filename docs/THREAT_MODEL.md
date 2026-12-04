@@ -157,7 +157,7 @@ The account and the machine isolate agent-run commands.
 
 ### Accepted risks
 
-- The agent account's kept state (agent logins, Paseo data) survives reboots
+- The agent account's kept state (agent logins, Rex sessions) survives reboots
   like any kept state. Everything else a hijacked agent leaves is gone at the
   next reboot (root on tmpfs). On this server, reboots are rare.
 - A compromised agent account can reach whatever the tailnet lets dracaena

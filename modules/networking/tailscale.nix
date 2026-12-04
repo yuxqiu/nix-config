@@ -136,11 +136,6 @@
                 };
                 advertised = true;
               };
-              paseo = {
-                endpoints = {
-                  "tcp:6767" = "tcp://127.0.0.1:6767";
-                };
-              };
             }
           '';
         };

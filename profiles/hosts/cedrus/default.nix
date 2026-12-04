@@ -79,7 +79,6 @@
         config.flake.modules.nixos.weylus
 
         # dev
-        config.flake.modules.nixos.paseo
         config.flake.modules.nixos.nix-ld
         config.flake.modules.nixos.man
         config.flake.modules.nixos.sshfs
@@ -151,7 +150,6 @@
         config.flake.modules.homeManager.herdr
         config.flake.modules.homeManager.geminicommit
         config.flake.modules.homeManager.opencodecommit
-        config.flake.modules.homeManager.paseo
 
         # dev
         config.flake.modules.homeManager.review
@@ -179,6 +177,7 @@
         config.flake.modules.homeManager.lean
         config.flake.modules.homeManager.hyperfine
         config.flake.modules.homeManager.poop
+        config.flake.modules.homeManager.rex
 
         # networking (home-manager)
         config.flake.modules.homeManager.nm

@@ -30,7 +30,7 @@ Run `os-switch dracaena root@<host>`. The system is built on the server.
   - the ACME account and certificate;
   - the Tailscale identity;
   - the WARP registration;
-  - the agent account's Paseo data and agent logins.
+  - the agent account's agent logins and Rex's saved sessions (`~/.local/state/rex`).
 
 ## Reinstall without losing state
 

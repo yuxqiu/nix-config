@@ -101,12 +101,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
     };
-    # Only for its NixOS module; the package comes from nixpkgs, so keep the
-    # tag in step with nixpkgs' paseo version.
-    paseo = {
-      url = "github:getpaseo/paseo?ref=v0.19.0";
-      flake = false;
-    };
     # Follows main: the last release (v0.5.0, 2024-04) predates the runner's
     # extraArgsScript, which vm-run uses for per-run QEMU arguments.
     microvm = {
@@ -133,6 +127,12 @@
     };
     cablegram = {
       url = "github:yuxqiu/cablegram?ref=v0.3.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # Rex publishes prebuilt binaries only, as one flake per release channel
+    # at a fixed URL; the lock pins the release it fetched.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

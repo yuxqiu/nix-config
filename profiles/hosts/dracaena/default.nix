@@ -27,9 +27,6 @@
         config.flake.modules.nixos.journald
         config.flake.modules.nixos.fstrim
 
-        # dev
-        config.flake.modules.nixos.paseo
-
         # user
         config.flake.modules.nixos.snowflake
         config.flake.modules.nixos.dracaena
@@ -45,6 +42,7 @@
 
         # dev (ai)
         config.flake.modules.homeManager.agents
+        config.flake.modules.homeManager.rex
 
         # user
         config.flake.modules.homeManager.dracaena
