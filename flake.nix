@@ -107,18 +107,13 @@
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    edgepad = {
-      url = "github:assembledev/edgepad?ref=v0.4.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.rust-overlay.follows = "rust-overlay";
-    };
     quillway = {
       url = "github:yuxqiu/quillway?ref=v0.1.8";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rust-overlay.follows = "rust-overlay";
     };
     lig = {
-      url = "github:KevenGoncalves/lig?ref=v1.4.6";
+      url = "github:KevenGoncalves/lig?ref=v1.4.8";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     headup = {

@@ -32,10 +32,11 @@
 # virtiofs, and mounts it at `workMount`. Mapping a directory bind-mounts it
 # onto `work/<name>` inside QEMU's private mount namespace, where virtiofsd
 # also runs, at start or later: virtiofsd opens paths when the guest looks
-# them up, so a later mapping shows up in a running guest. The host never sees these mounts. A helper process
-# (argv[0] "vm-run-holder:<run dir>") stays in that mount namespace
-# and its user namespace, the one that may change the mounts, so that
-# `vm-run mount`/`umount` can enter it with nsenter.
+# them up, so a later mapping shows up in a running guest. The host never
+# sees these mounts. A helper process (argv[0] "vm-run-holder:<run dir>")
+# stays in that mount namespace and its user namespace, the one that may
+# change the mounts, so that `vm-run mount`/`umount` can enter it with
+# nsenter.
 #
 # Each run gets a fresh SSH key and a random vsock CID, kept with the pid, the
 # console log and any disk images the template declares in
@@ -444,6 +445,9 @@ writeShellApplication {
     }
 
     cmd_ls() {
+      # One table: each VM's row (id, state) followed by its mapped
+      # directories' rows (path in the guest, mode, host path). column pads
+      # a VM row's state to the mode column's width; awk drops that padding.
       local dir
       for dir in "$state_root"/*/; do
         [ -d "$dir" ] || continue
@@ -454,7 +458,7 @@ writeShellApplication {
         if [ -f "$dir/mounts" ]; then
           awk -F'\t' '{ printf "  ${workMount}/%s\t%s\t%s\n", $1, $2, $3 }' "$dir/mounts"
         fi
-      done
+      done | column -t -s $'\t' -o '  ' | awk '{ sub(/ +$/, ""); print }'
     }
 
     cmd_stop() {

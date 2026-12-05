@@ -73,10 +73,8 @@
         config.flake.modules.nixos.localsend
         config.flake.modules.nixos.gpu-screen-recorder
         config.flake.modules.nixos.flatpak
-        config.flake.modules.nixos.edgepad
         config.flake.modules.nixos.cablegram
         config.flake.modules.nixos.nautilus
-        config.flake.modules.nixos.weylus
 
         # dev
         config.flake.modules.nixos.nix-ld
@@ -141,7 +139,6 @@
         config.flake.modules.homeManager.wlr-which-key
         config.flake.modules.homeManager.xdg
         config.flake.modules.homeManager.jan
-        config.flake.modules.homeManager.edgepad
         config.flake.modules.homeManager.quillway
 
         # dev (ai)

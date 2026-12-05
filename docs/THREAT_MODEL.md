@@ -93,6 +93,19 @@ next reboot.**
 - Kept paths are narrowed to data where that is cheap, as for ssh
   (`known_hosts` only).
 
+**Accepted: code running as the user can read and inject input in the
+session.**
+
+- niri trusts unsandboxed clients: any of them can inject input and read
+  every key, probably also at the lock screen.
+- No process of the user can read keyboards, mice or touchpads from
+  `/dev/input` (below niri) or open `/dev/uinput` (no injecting on the
+  console or outside niri): no group grants them, and systemd's default
+  `uaccess` rules cover only joysticks and a few `hidraw` classes
+  (hardware wallets, 3D mice, AV controllers and lights).
+- **TODO:** revisit when NixOS supports confining the session with AppArmor
+  or SELinux.
+
 ### Exploited trusted software
 
 Hostile input can still break trusted software. Two things matter: how much

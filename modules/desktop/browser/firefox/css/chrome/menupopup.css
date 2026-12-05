@@ -27,3 +27,11 @@ panel[type="arrow"] {
 menupopup {
     --panel-background-color: color-mix(in srgb, Menu @popupOpacity@%, transparent) !important;
 }
+
+/* Opaque <select> dropdowns. Firefox constrains them to the page area, and on
+ * Wayland a popup constrained by layout can't use move-to-rect, so it is
+ * mapped as a wl_subsurface; niri's `popups` blur applies only to xdg_popups,
+ * so a translucent dropdown would show the page unblurred. */
+#ContentSelectDropdown > menupopup {
+    --panel-background-color: Menu !important;
+}
