@@ -35,7 +35,7 @@
 
         # security
         config.flake.modules.nixos.polkit
-        config.flake.modules.nixos.sysctl
+        config.flake.modules.nixos.hardening
         config.flake.modules.nixos.coredump
         config.flake.modules.nixos.geoclue
         config.flake.modules.nixos.usbguard

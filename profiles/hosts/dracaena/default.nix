@@ -19,7 +19,7 @@
         config.flake.modules.nixos.tailscale
 
         # security
-        config.flake.modules.nixos.sysctl
+        config.flake.modules.nixos.hardening
         config.flake.modules.nixos.coredump
         config.flake.modules.nixos.ephemeral-root
 

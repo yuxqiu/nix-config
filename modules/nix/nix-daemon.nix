@@ -4,6 +4,12 @@
     { lib, ... }:
     {
       nix = {
+        # No Nix channels: systems are built from this flake, and
+        # `nix-shell -p` finds nixpkgs through NIX_PATH=nixpkgs=flake:nixpkgs
+        # (the version pinned in flake.lock). Turning channels off drops the
+        # channels directory from NIX_PATH and removes the nix-channel command.
+        channel.enable = false;
+
         settings = {
           experimental-features = [
             "nix-command"

@@ -44,7 +44,11 @@
       # Home Manager modules do not list them again.
       environment.systemPackages = with pkgs; [
         bottom
-        dig
+        # dig, from the same bind build as the `host` NixOS always installs.
+        # nixpkgs' `dig` attribute adds meta.mainProgram, which mkDerivation
+        # copies into the build environment (NIX_MAIN_PROGRAM), so it is a
+        # second build of bind whose man pages collide with the first.
+        dnsutils
         # `os-switch <host> <target>` (nh) diffs the new system against the
         # target's current one, which needs dix >= 3.0.0 on the target.
         dix
