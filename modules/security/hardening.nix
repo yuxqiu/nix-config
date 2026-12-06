@@ -50,11 +50,11 @@
       boot.kernel.sysctl = {
         # ── Kernel pointer leaks ──
         "kernel.kptr_restrict" = 2; # Hide kernel pointers (NixOS default is 1)
-        "kernel.dmesg_restrict" = 1; # Restrict dmesg to root (NOT default)
+        "kernel.dmesg_restrict" = 1; # Restrict dmesg to CAP_SYSLOG (also the default of NixOS's kernels, which set SECURITY_DMESG_RESTRICT)
 
         # ── BPF hardening ──
         "net.core.bpf_jit_harden" = 2; # Full BPF JIT hardening
-        "kernel.unprivileged_bpf_disabled" = 1; # No unprivileged BPF (NOT default)
+        "kernel.unprivileged_bpf_disabled" = 1; # No unprivileged BPF, and root cannot turn it back on (the default with BPF_UNPRIV_DEFAULT_OFF=y is 2, which root can change)
 
         # ── TTY / LDISC ──
         "dev.tty.ldisc_autoload" = 0; # Prevent line discipline autoload
@@ -68,16 +68,16 @@
         # No core dumps from SUID programs (systemd's sysctl.d/50-coredump.conf sets 2)
         "fs.suid_dumpable" = 0;
 
-        # ── ASLR (tiny overhead, major security benefit) ──
+        # ── ASLR ──
         "kernel.randomize_va_space" = 2; # Full ASLR, incl. brk (also the kernel default without CONFIG_COMPAT_BRK)
 
         # ── SysRq (debug shortcut) ──
         "kernel.sysrq" = 0; # Disable SysRq key
 
-        # ── Ptrace (minimal overhead) ──
+        # ── Ptrace ──
         "kernel.yama.ptrace_scope" = 1; # Restrict ptrace to descendants (also Yama's default, YAMA_SCOPE_RELATIONAL)
 
-        # ── Network: redirects (NOT default) ──
+        # ── Network: redirects ──
         "net.ipv4.conf.all.send_redirects" = 0;
         "net.ipv4.conf.default.send_redirects" = 0;
         # The kernel default (1) lets any host on the link reroute our traffic
@@ -88,8 +88,10 @@
         # globs to each interface as it appears (99-systemd.rules).
         "net.ipv4.conf.*.accept_redirects" = 0;
         "net.ipv4.conf.*.secure_redirects" = 0;
-        "net.ipv6.conf.all.accept_redirects" = 0;
-        "net.ipv6.conf.default.accept_redirects" = 0;
+        # IPv6 checks only the receiving interface's own value
+        # (rt6_do_redirect, net/ipv6/route.c), and writing `all` does not
+        # change existing interfaces, so the glob is needed here as well.
+        "net.ipv6.conf.*.accept_redirects" = 0;
       };
     };
 }

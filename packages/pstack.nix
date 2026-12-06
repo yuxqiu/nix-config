@@ -51,7 +51,8 @@ stdenvNoCC.mkDerivation rec {
     cp -r plugins/pstack/skills/. "$out/skills/"
     rm -r "$out/skills/poteto-mode/scripts/node_modules"
 
-    # Preserve the existing tdd skill from the other shared collection.
+    # Renamed to pstack-tdd so it does not clash with the tdd skill of the
+    # mattpocock-skills collection, which is installed alongside.
     mv "$out/skills/tdd" "$out/skills/pstack-tdd"
     substituteInPlace "$out/skills/pstack-tdd/SKILL.md" \
       --replace-fail 'name: tdd' 'name: pstack-tdd'
@@ -62,6 +63,12 @@ stdenvNoCC.mkDerivation rec {
       --replace-fail '/tdd' '/pstack-tdd'
     substituteInPlace "$out/skills/poteto-mode/playbooks/bug-fix.md" \
       --replace-fail '**tdd**' '**pstack-tdd**'
+
+    # The Claude Code plugin: its manifest and subagents (the skills come from
+    # $out/skills).
+    mkdir -p "$out/plugin/.claude-plugin"
+    cp plugins/pstack/.claude-plugin/plugin.json "$out/plugin/.claude-plugin/plugin.json"
+    cp -r plugins/pstack/agents "$out/plugin/agents"
     runHook postInstall
   '';
 

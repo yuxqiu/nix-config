@@ -2,10 +2,11 @@
   flake.modules.homeManager.claude =
     { config, pkgs, ... }:
     let
-      # Renders: "Usage: 34% (resets in 2h 47m)  Context: 56%  [Opus 4.6]"
+      # Claude Code status line. Renders:
+      # "Usage: 34% (resets in 2h 47m)  Context: 56%  [Opus 4.6]"
       # Usage/reset come from rate_limits.five_hour (Pro/Max subscribers only;
       # segment is omitted when absent, e.g. on non-subscriber plans).
-      statusline = pkgs.writeShellApplication {
+      claude-statusline = pkgs.writeShellApplication {
         name = "claude-statusline";
         runtimeInputs = [ pkgs.jq ];
         text = ''
@@ -64,7 +65,7 @@
             };
             statusLine = {
               type = "command";
-              command = "${statusline}/bin/claude-statusline";
+              command = "${claude-statusline}/bin/claude-statusline";
               padding = 0;
             };
           };

@@ -13,7 +13,6 @@
             editorconfig.editorconfig
             gruntfuggly.todo-tree
             jasonlhy.hungry-delete
-            juanblanco.solidity
             ms-azuretools.vscode-containers
             ms-azuretools.vscode-docker
             ms-vscode.hexeditor
@@ -23,14 +22,8 @@
             ms-vscode-remote.remote-ssh-edit
             ms-vsliveshare.vsliveshare
             nmsmith89.incrementor
-            redhat.java
             thomanq.math-snippets
             usernamehw.errorlens
-            vscjava.vscode-java-debug
-            vscjava.vscode-java-test
-            vscjava.vscode-maven
-            yfzhao.hscopes-booster
-            yfzhao.ultra-math-preview
           ];
 
           userSettings = {
@@ -99,10 +92,6 @@
             # Neovim
             "extensions.experimental.affinity" = {
               "asvetliakov.vscode-neovim" = 1;
-            };
-
-            "[java]" = {
-              "editor.defaultFormatter" = "redhat.java";
             };
 
             # Copilot Arena

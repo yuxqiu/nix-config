@@ -7,6 +7,8 @@
       ...
     }:
     {
+      # Off for privacy: no automatic NTP traffic. Time is synced by hand
+      # with sync-time.
       services.timesyncd.enable = false;
 
       environment.systemPackages = [

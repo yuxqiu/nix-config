@@ -3,7 +3,6 @@
     services.earlyoom = {
       enable = true;
       enableNotifications = true;
-      freeMemThreshold = 10;
       extraArgs = [
         "--prefer"
         "^(Web Content|Isolated Web Co)$"

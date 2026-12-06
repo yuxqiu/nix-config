@@ -17,15 +17,12 @@
       }
     ];
     programs.nixvim.opts = {
-      encoding = "utf-8";
-      hidden = true;
       number = true;
       relativenumber = true;
       showmatch = true;
       shiftwidth = 4;
       tabstop = 4;
       expandtab = true;
-      smarttab = true;
       formatoptions = "croqln";
       backup = false;
       writebackup = false;
@@ -33,9 +30,7 @@
       wrap = false;
       ignorecase = true;
       smartcase = true;
-      hlsearch = true;
       mouse = "a";
-      autoindent = true;
       cursorline = true;
       signcolumn = "yes";
       splitbelow = true;

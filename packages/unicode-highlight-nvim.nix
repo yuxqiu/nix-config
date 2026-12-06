@@ -5,6 +5,10 @@
 }:
 
 let
+  # A fork of racakenon/vscode-unicode-highlight.nvim (the homepage): it
+  # moves the modules under lua/unicode-highlight/ so `require` finds them,
+  # drops the automatic setup on load, and skips buffers that are no longer
+  # valid when a scan finishes.
   src = fetchFromGitHub {
     owner = "yuxqiu";
     repo = "vscode-unicode-highlight.nvim";

@@ -1,7 +1,8 @@
+{ inputs, ... }:
 {
   # The certificate for the proxy's domain (xray.nix uses it).
   flake.modules.nixos.dracaena =
-    { config, inputs, ... }:
+    { config, ... }:
     let
       local = import "${inputs.nix-secrets}/dracaena.nix";
       # The unit that makes /var/lib/acme (its StateDirectory=) and sets its
@@ -18,6 +19,8 @@
           mode = config.persistence.programSetsMode;
         }
       ];
+      # The HTTP-01 challenge, answered by lego on listenHTTP below.
+      networking.firewall.allowedTCPPorts = [ 80 ];
       security.acme = {
         acceptTerms = true;
         defaults.email = local.acmeEmail;

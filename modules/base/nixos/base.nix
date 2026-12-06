@@ -55,16 +55,13 @@
         duf
         fastfetch
         jq
-        less
         mtr
         openssl
         rsync
-        screen
         sqlite
         strace
         tree
         wget
-        which
       ];
 
       programs.git.enable = true;

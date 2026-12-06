@@ -2,7 +2,6 @@
   flake.modules.homeManager.obs =
     { pkgs, ... }:
     {
-      # virtual camera requires: v4l2loopback-dkms
       programs.obs-studio = {
         enable = true;
 

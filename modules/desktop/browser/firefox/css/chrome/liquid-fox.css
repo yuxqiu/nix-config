@@ -39,27 +39,6 @@
     --liquid-group-tint: 10%;
     --liquid-group-edge: 15%;
     --liquid-group-hover-background: rgba(0, 0, 0, 0.06);
-
-    /* Mod: Remove all the gradients */
-    /*--liquid-window-tint: linear-gradient(
-        176deg,
-        rgba(170, 155, 110, 0) 0%,
-        rgba(65, 125, 110, 0.06) 30%,
-        rgba(50, 105, 145, 0.13) 60%,
-        rgba(185, 150, 85, 0.19) 100%
-    );
-    --liquid-border-gradient: linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.9) 0%,
-        rgba(255, 255, 255, 0.3) 50%,
-        rgba(255, 255, 255, 0) 100%
-    );
-    --liquid-border-gradient-dark: linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.3) 0%,
-        rgba(255, 255, 255, 0.1) 50%,
-        rgba(255, 255, 255, 0) 100%
-    );*/
 }
 
 /* Mod: stronger tab group tint in dark mode, for every layout. */
@@ -85,77 +64,6 @@ tab-group {
    ============================================ */
 :root {
     appearance: -moz-sidebar !important;
-}
-
-/* ============================================
-   Browser Chrome - Make UI panels transparent
-   ============================================ */
-:root:not([windowtype="Toolkit:PictureInPicture"], [inDOMFullscreen]) {
-    /* --- Subtle gradient tint over vibrancy --- */
-    &::before {
-        content: "" !important;
-        display: block !important;
-        position: fixed !important;
-        inset: 0 !important;
-        background: var(--liquid-window-tint) !important;
-        pointer-events: none !important;
-        z-index: -1 !important;
-    }
-
-    /* Mod:
-    *  - As tints are not used, do not clear all backgrounds.
-    *  - Blur module already handles this part.
-    */
-    /* --- Clear all backgrounds so vibrancy is uniform --- */
-    /*body,
-    #navigator-toolbox,
-    #browser,
-    #sidebar-main,
-    #tabbrowser-tabbox,
-    #tabbrowser-tabpanels,
-    #browser-panel,
-    #browsing-context-stack {
-        background: transparent !important;
-    }*/
-}
-
-/* ============================================
-   Shared liquid panel mixin (outline pseudo-element)
-   ============================================ */
-/* Mod: no outline on .sidebar-browser-stack; blur.css makes the sidebar panel
- * the same glass as the tab strip, so an outline there reads as a seam. */
-.browserContainer::after {
-    content: "" !important;
-    position: absolute !important;
-    inset: 0 !important;
-    border-radius: inherit !important;
-    border: 1px solid transparent !important;
-    background: var(--liquid-border-gradient) border-box !important;
-    mask:
-        linear-gradient(#fff 0 0) padding-box,
-        linear-gradient(#fff 0 0) !important;
-    mask-composite: subtract !important;
-    pointer-events: none !important;
-    z-index: 2147483647 !important;
-}
-
-/* --- Dark mode: subtler outline + brighter backdrop --- */
-@media (prefers-color-scheme: dark) {
-    .browserContainer::after {
-        background: var(--liquid-border-gradient-dark) border-box !important;
-    }
-
-    :root:not(
-            [windowtype="Toolkit:PictureInPicture"],
-            [inDOMFullscreen]
-        )::before {
-        background:
-            linear-gradient(
-                rgba(255, 255, 255, 0.08),
-                rgba(255, 255, 255, 0.08)
-            ),
-            var(--liquid-window-tint) !important;
-    }
 }
 
 /* ============================================
@@ -440,11 +348,6 @@ tab-group {
         transition:
             margin-left 0.25s ease,
             border-radius 0.25s ease !important;
-    }
-
-    /* Hide the shared outline (top edge creates a visible line across the padding) */
-    .browserContainer::after {
-        display: none !important;
     }
 
     /* --- Tab groups: Dia-inspired style --- */

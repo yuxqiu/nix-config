@@ -15,11 +15,6 @@
             icon = "󰢟";
           }
           {
-            __unkeyed-1 = "<leader>c";
-            group = "code";
-            icon = "󰚌";
-          }
-          {
             __unkeyed-1 = "<leader>d";
             group = "debug";
             icon = "󰃤";
@@ -66,7 +61,7 @@
           }
           {
             __unkeyed-1 = "<leader>t";
-            group = "trouble";
+            group = "trouble/terminal";
             icon = "󰀨";
           }
           {

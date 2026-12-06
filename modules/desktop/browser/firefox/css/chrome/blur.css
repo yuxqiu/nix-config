@@ -51,12 +51,10 @@ body {
 }
 
 /* Hide some splitters */
+/* right splitter */
 #sidebar-splitter,
 /* bottom splitter */
-#sidebar-tools-and-extensions-splitter
-
-/* right splitter */
-    {
+#sidebar-tools-and-extensions-splitter {
     display: none !important;
 }
 

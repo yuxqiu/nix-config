@@ -7,8 +7,6 @@
       ...
     }:
     let
-      profileName = "default";
-
       # Reads a stylesheet and fills in its @placeholders@; each one given must
       # appear in the file.
       cssWithSubstitutions =
@@ -48,7 +46,6 @@
         }
       '') (lib.range 15 120);
 
-      # Prepare user.js
       arkenfoxUserJs = builtins.readFile "${
         pkgs.fetchFromGitHub {
           owner = "arkenfox";
@@ -65,7 +62,6 @@
         hash = "sha256-z0DhpbfTcy51Ec+n3HuPyBrZ6n35HluPrMuGBs9FJyo=";
       };
 
-      # Prepare userChrome.css
       userChrome = builtins.concatStringsSep "\n" [
         (builtins.readFile ./css/chrome/tokens.css)
         devicePixelCss
@@ -84,7 +80,6 @@
         (builtins.readFile "${firefox-mod-blur}/EXTRA MODS/Tabs Bar Mods/Colored sound playing tab/colored_soundplaying_tab.css")
       ];
 
-      # Prepare userContent.css
       userContent = builtins.concatStringsSep "\n" [
         (builtins.readFile ./css/content/home.css)
         (builtins.readFile "${firefox-mod-blur}/EXTRA MODS/Homepage mods/Remove text from homepage shortcuts/remove_homepage_shortcut_title_text.css")
@@ -93,20 +88,14 @@
     in
     {
       persistence.directories = [ ".config/mozilla" ];
-      # Enable Firefox and define profiles
       programs.firefox = {
         enable = true;
-        profiles.${profileName} = {
+        profiles.default = {
           isDefault = true;
-
-          extensions = {
-            force = true;
-          };
 
           # user.js (overrides live in ./prefs.nix)
           preConfig = arkenfoxUserJs;
 
-          # userChrome and userContent
           inherit userChrome;
           inherit userContent;
         };
@@ -115,7 +104,6 @@
           AutofillCreditCardEnabled = false;
           CaptivePortal = false;
           DisableFirefoxStudies = true;
-          DisablePocket = true;
           DisableTelemetry = true;
           DisableFirefoxAccounts = false;
           DisableFormHistory = true;
@@ -129,8 +117,6 @@
           FirefoxHome = {
             Search = true;
             Pocket = false;
-            Snippets = false;
-            TopSites = false;
             SponsoredTopSites = false;
             Highlights = false;
             SponsoredPocket = false;
@@ -243,16 +229,9 @@
         };
       };
 
-      # stylix
-      stylix.targets.firefox.profileNames = [ profileName ];
+      stylix.targets.firefox.profileNames = [ "default" ];
 
       xdg.mimeApps = {
-        associations.added = {
-          "text/html" = [ "firefox.desktop" ];
-          "x-scheme-handler/http" = [ "firefox.desktop" ];
-          "x-scheme-handler/https" = [ "firefox.desktop" ];
-        };
-
         defaultApplications = {
           "text/html" = [ "firefox.desktop" ];
           "x-scheme-handler/http" = [ "firefox.desktop" ];

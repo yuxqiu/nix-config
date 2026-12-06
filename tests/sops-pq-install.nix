@@ -11,30 +11,16 @@
   disko,
 }:
 let
-  inherit (import ./lib/fakes.nix { inherit pkgs; })
+  inherit (import ./lib/fakes.nix { inherit pkgs nixosSops genericBase; })
     sshKeys
     keyFile
-    fakePassCli
+    hostConfig
+    writeGreeting
+    sops-tools
     hostFacts
     fakeNix
     ;
-  sops-tools = pkgs.callPackage ../packages/sops-tools.nix { proton-pass-cli = fakePassCli; };
   os-bootstrap = pkgs.callPackage ../packages/os-bootstrap.nix { inherit sops-tools; };
-
-  # What every host here runs: the base module, one secret from a file the
-  # test delivers (outside the store, as a redeploy would), root over SSH.
-  hostConfig = {
-    # genericBase declares the `persistence` options the sops module sets.
-    imports = [
-      nixosSops
-      genericBase
-    ];
-    services.openssh.enable = true;
-    users.users.root.openssh.authorizedKeys.keys = [ sshKeys.snakeOilEd25519PublicKey ];
-    sops.defaultSopsFile = "/etc/test-secrets/host.yaml";
-    sops.validateSopsFiles = false;
-    sops.secrets.greeting = { };
-  };
 
   # Installed by nixos-anywhere onto the target's second disk, then booted
   # from that disk alone.
@@ -72,10 +58,6 @@ let
       };
     }
   );
-
-  writeGreeting = pkgs.writeShellScript "write-greeting" ''
-    echo "greeting: hello" > "$1"
-  '';
 in
 pkgs.testers.runNixOSTest {
   name = "sops-pq-install";
@@ -246,6 +228,17 @@ pkgs.testers.runNixOSTest {
         assert "Host key exists" in out and "already has access" in out and "exists" in out, out
         assert "nixos-rebuild boot --flake .#fresh" in out, out
         assert fresh.succeed("sha256sum < ${keyFile}") == key_sum, "key replaced on rerun"
+
+    with subtest("local: a new key takes the place of the host's previous one"):
+        old_pub = fresh.succeed("cat ${keyFile}.pub").strip()
+        fresh.succeed("mv ${keyFile} /root/old-key && mv ${keyFile}.pub /root/old-key.pub")
+        out = bootstrap(True)
+        assert "Made the host key" in out and "Granted the key" in out, out
+        new_pub = fresh.succeed("cat ${keyFile}.pub").strip()
+        sops_yaml = fresh.succeed("cat /root/flake/.sops.yaml")
+        assert new_pub in sops_yaml and old_pub not in sops_yaml, sops_yaml
+        recipients = fresh.succeed("yq '.sops.age | length' /root/flake/profiles/hosts/fresh/secrets/fresh.yaml").strip()
+        assert recipients == "2", recipients
 
     def ephemeral_root(storage, device, options=[]):
         host_facts(storage={"mountPoint": storage, "fileSystem": {"device": device, "options": options}})

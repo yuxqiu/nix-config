@@ -14,7 +14,6 @@
             "tectonic"
             "texlive"
           ];
-          default = "tectonic";
           description = "LaTeX backend: tectonic, or texlive-full (compiled via latexmk).";
         };
 
@@ -38,6 +37,26 @@
             "continue-on-errors"
           ];
           description = "Flags every editor passes to tectonic.";
+        };
+
+        latexmkFlags = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          readOnly = true;
+          # Options from latexmk's manual; -synctex, -interaction and
+          # -file-line-error are passed on to pdflatex. VS Code appends -outdir
+          # and the input file, Zed the input file, and nvim (vimtex) the
+          # engine flag and the input file.
+          default = [
+            # Build a PDF with pdflatex.
+            "-pdf"
+            # Forward/inverse search between source and PDF viewer.
+            "-synctex=1"
+            # Never stop at an error to wait for terminal input.
+            "-interaction=nonstopmode"
+            # Errors as file:line:message, for the editor to locate.
+            "-file-line-error"
+          ];
+          description = "Flags every editor passes to latexmk.";
         };
       };
 

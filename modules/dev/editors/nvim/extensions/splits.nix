@@ -44,10 +44,10 @@
                   ["j"]      = "resize -3",
                   ["k"]      = "resize +3",
                   ["l"]      = "vertical resize +3",
-                  ["\x1b[D"] = "vertical resize -3",
-                  ["\x1b[B"] = "resize -3",
-                  ["\x1b[A"] = "resize +3",
-                  ["\x1b[C"] = "vertical resize +3",
+                  [vim.keycode("<Left>")]  = "vertical resize -3",
+                  [vim.keycode("<Down>")]  = "resize -3",
+                  [vim.keycode("<Up>")]    = "resize +3",
+                  [vim.keycode("<Right>")] = "vertical resize +3",
                 }
                 while true do
                   local ok, c = pcall(vim.fn.getcharstr)

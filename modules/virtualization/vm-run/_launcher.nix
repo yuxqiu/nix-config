@@ -4,7 +4,7 @@
 #   vm-run <template> [-p DIR[:ro]]... [--cpus N] [--mem SIZE] [-- COMMAND...]
 #                                         run COMMAND (default: a login shell)
 #   vm-run attach <id> [-- COMMAND...]    another session in a running VM
-#   vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at /work/NAME
+#   vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at <workMount>/NAME
 #   vm-run umount <id> NAME               unmap it
 #   vm-run ls                             VMs and their mapped directories
 #   vm-run stop <id>                      kill a VM (e.g. one left by a killed vm-run)
@@ -20,10 +20,13 @@
 # 11.1 does not even pass on libslirp's disable_host_loopback). So QEMU runs
 # in a network namespace of its own, made by pasta, whose nftables rules let
 # its sockets reach the internet and nothing local: not the host's loopback
-# services, the LAN, or the tailnet. pasta forwards no host ports into the
+# services, the LAN the host is on when the VM starts, or the tailnet. The
+# rules are made once, at start: a LAN the host joins while the VM runs is
+# rejected only where a fixed non-public range covers it, so its global IPv6
+# prefix is reachable. pasta forwards no host ports into the
 # namespace (-T/-U none) and does not map its gateway to the host
 # (--no-map-gw); DNS reaches the host's resolver only through pasta's DNS
-# forwarding at `guestDns`. QEMU itself runs in a nested user namespace as an
+# forwarding at `guest.dns`. QEMU itself runs in a nested user namespace as an
 # unprivileged uid, so it holds no capability over that namespace's rules or
 # mounts. The nested namespace maps the caller's uid to the guest user's uid,
 # so mapped files belong to the guest user whatever the host uid is.
@@ -45,8 +48,8 @@
 #
 # The runners take their per-run values from the environment (the guest's
 # `microvm.extraArgsScript`, set up by the vm-run Home Manager module):
-# VM_RUN_DIR (holds key.pub and work), VM_RUN_CID, VM_RUN_CPU and, when set,
-# VM_RUN_SEED, VM_RUN_CPUS and VM_RUN_MEM.
+# VM_RUN_DIR (holds key.pub and work), VM_RUN_CID, VM_RUN_SEED and, when not
+# empty, VM_RUN_CPU (empty on aarch64), VM_RUN_CPUS and VM_RUN_MEM.
 #
 # A template may have seed programs (the guest's `vm-run.seeds`): vm-run runs
 # each on the host before boot with the run's seed directory, empty at the
@@ -59,43 +62,67 @@
   coreutils,
   findutils,
   gawk,
+  iproute2,
   nftables,
   openssh,
   passt,
   procps,
   systemd,
   util-linux,
+  # The values the launcher and every guest share (vm-run.nix's `guest`).
+  guest,
   # Template name -> { runner (the program that starts the VM: its
   # share servers, then microvm.nix's runner); seeds (a list of programs) }.
-  templates ? { },
-  # Where the guest mounts the run's `work` directory.
-  workMount ? "/work",
-  # The guest's login user and its uid and gid.
-  guestUser ? "user",
-  guestUid ? 1000,
-  guestGid ? 100,
-  # The address pasta answers DNS on (the guest's only nameserver).
-  guestDns ? "169.254.1.1",
+  templates,
 }:
 let
+  inherit (guest) workMount;
+
+  nonPublic = import ../../../packages/lib/non-public-addresses.nix;
+
+  # 198.18.0.0/15 is IANA's benchmarking range, not a LAN. Xray's FakeDNS on
+  # cedrus (proxy specialisation) answers every lookup with an address from
+  # it, so rejecting it would cut guests off whenever that proxy is on.
+  rejectedIpv4 = lib.remove "198.18.0.0/15" nonPublic.ipv4;
+
   # Run by pasta as root of the new user and network namespace: install the
   # egress rules, then continue in a private mount namespace.
-  # Address ranges: the IANA IPv4 and IPv6 special-purpose address registries
-  # (RFC 6890); 100.64.0.0/10 (RFC 6598) is shared address space, which
-  # covers Tailscale.
+  # Rejected: the non-public address ranges, and the destination of every
+  # route but the default one. pasta copies the host's routes for its
+  # outbound interface (--config-net), so those are the prefixes on the
+  # host's link and the networks reached through LAN gateways; on-link IPv6
+  # prefixes are global, so LAN devices have public addresses in them that
+  # no fixed range covers.
+  #
+  # Each route of `ip route show` starts with its destination, "default",
+  # or, for a multipath route, continues on lines starting with "nexthop".
+  # Any other line (a route type such as "unreachable") is a route this
+  # filter does not know how to read, so the start fails.
   inNamespace = writeShellScript "vm-run-in-namespace" ''
-    set -eu
-    ${nftables}/bin/nft -f - <<'EOF'
+    set -euo pipefail
+    # An nft rule rejecting the destination of each non-default route of
+    # `ip -$1 route show`, matched as nft's $2 (ip or ip6) daddr.
+    route_rejects() {
+      ${iproute2}/bin/ip -"$1" route show | ${gawk}/bin/awk -v family="$2" '
+        $1 == "default" || $1 == "nexthop" { next }
+        $1 ~ /^[0-9A-Fa-f.:]+(\/[0-9]+)?$/ { print "add rule inet vm_run output " family " daddr " $1 " reject"; next }
+        { print "vm-run: cannot read route: " $0 > "/dev/stderr"; exit 1 }'
+    }
+    {
+      ${coreutils}/bin/cat <<'EOF'
     table inet vm_run {
       chain output {
         type filter hook output priority filter; policy accept;
         oifname "lo" accept
-        ip daddr ${guestDns} meta l4proto { tcp, udp } th dport 53 accept
-        ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 } reject
-        ip6 daddr { ::1/128, fc00::/7, fe80::/10, ff00::/8 } reject
+        ip daddr ${guest.dns} meta l4proto { tcp, udp } th dport 53 accept
+        ip daddr { ${lib.concatStringsSep ", " rejectedIpv4} } reject
+        ip6 daddr { ${lib.concatStringsSep ", " nonPublic.ipv6} } reject
       }
     }
     EOF
+      route_rejects 4 ip
+      route_rejects 6 ip6
+    } | ${nftables}/bin/nft -f -
     exec ${util-linux}/bin/unshare --mount --propagation private -- ${inMountNamespace} "$@"
   '';
 
@@ -115,14 +142,13 @@ let
     # program by argv[0], so a renamed sleep would not run.
     ( exec -a "vm-run-holder:$VM_RUN_DIR" ${bash}/bin/bash -c 'while :; do ${coreutils}/bin/sleep 3600; done' ) &
     cd "$VM_RUN_DIR"
-    exec ${util-linux}/bin/unshare --user --map-user=${toString guestUid} --map-group=${toString guestGid} \
+    exec ${util-linux}/bin/unshare --user --map-user=${toString guest.uid} --map-group=${toString guest.gid} \
       -- "$runner"
   '';
 in
 writeShellApplication {
   name = "vm-run";
   runtimeInputs = [
-    bash
     coreutils
     findutils
     gawk
@@ -161,10 +187,10 @@ writeShellApplication {
       cat >&2 <<'EOF'
     usage: vm-run <template> [-p DIR[:ro]]... [--cpus N] [--mem SIZE] [-- COMMAND...]
                                             run COMMAND (default: a login shell); each DIR
-                                            appears at /work/<its name>, the session starts
+                                            appears at ${workMount}/<its name>, the session starts
                                             in the first; SIZE as QEMU's -m takes it (8G)
            vm-run attach <id> [-- COMMAND...]    another session in a running VM
-           vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at /work/NAME
+           vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at ${workMount}/NAME
            vm-run umount <id> NAME               unmap it
            vm-run ls                             VMs and their mapped directories
            vm-run stop <id>                      kill a VM
@@ -184,7 +210,7 @@ writeShellApplication {
         -i "$dir/key" -o IdentitiesOnly=yes \
         -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
         -o ProxyCommand="$ssh_proxy vsock/$(cat "$dir/cid") 22" -o ProxyUseFdpass=yes \
-        ${guestUser}@vm "$remote"
+        ${guest.user}@vm "$remote"
     }
 
     # The remote command of instance dir $1, which the guest user's shell
@@ -207,7 +233,7 @@ writeShellApplication {
     instance_alive() { [ -f "$1/pid" ] && kill -0 "$(cat "$1/pid")" 2>/dev/null; }
     instance_kill() { kill -- "-$(cat "$1/pid")" 2>/dev/null || true; }
 
-    # The holder of instance dir $1 (see the top of packages/vm-run.nix).
+    # The holder of instance dir $1 (see the top of this file).
     holder_pid() {
       local pid
       for pid in $(pgrep -f -- "^vm-run-holder:"); do
@@ -227,7 +253,7 @@ writeShellApplication {
       nsenter -t "$holder" -U -m --preserve-credentials -- "$@"
     }
 
-    # A name under /work: the given one or DIR's basename, which must be
+    # A name under ${workMount}: the given one or DIR's basename, which must be
     # usable as a single path component.
     mount_name() {
       local name=$1
@@ -331,9 +357,9 @@ writeShellApplication {
       local id="$template-$cid"
       run_dir="$state_root/$id"
       local dir=$run_dir
-      # QEMU splits -fsdev options on commas, and the runner splits its extra
-      # arguments on whitespace; the shared directories sit in the run
-      # directory.
+      # QEMU splits option values on commas (-chardev's path= and -fw_cfg's
+      # file= name files in the run directory), and the runner splits its
+      # extra arguments on whitespace.
       case $dir in *[,[:space:]]*) die "run directory path must not contain commas or whitespace: $dir" ;; esac
       mkdir -p "$state_root"
       mkdir -m 0700 "$dir" "$dir/work"
@@ -362,14 +388,17 @@ writeShellApplication {
         VM_RUN_CPU=$cpu VM_RUN_CPUS=$cpus VM_RUN_MEM=$mem \
         setsid pasta --config-net --quiet --no-map-gw \
           -t none -u none -T none -U none \
-          --dns-forward ${guestDns} --dns-host "$resolver" \
+          --dns-forward ${guest.dns} --dns-host "$resolver" \
           -- ${inNamespace} "$runner" \
         > "$dir/console.log" 2>&1 &
       echo "$!" > "$dir/pid"
 
-      # Boot takes a few seconds. sshd answers early (its vsock socket comes
-      # from systemd's generator), so wait for the boot itself to finish:
-      # templates prepare the user's environment in boot services.
+      # Boot takes 6-8 s (agent, forge and offline templates, host wall
+      # clock on an x86_64 laptop). sshd answers early (its vsock socket
+      # comes from systemd's generator), so wait for the boot itself to
+      # finish: templates prepare the user's environment in boot services.
+      # The 60 s cap is the owner's chosen margin over that measurement, not a
+      # measured bound.
       local tries=0
       until guest_ssh "$dir" 'systemctl is-system-running --wait >/dev/null; true' </dev/null >/dev/null 2>&1; do
         if ! instance_alive "$dir"; then

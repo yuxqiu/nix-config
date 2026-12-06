@@ -12,7 +12,8 @@
 #      now: `/` on a machine converted in place (its root becomes the
 #      persistent filesystem), `persistence.storage` on one already laid out
 #      or switched, or any other mount point. Stops if it is not mounted.
-#   2. Grants that key access to the host's secrets (sops-update-key).
+#   2. Grants that key access to the host's secrets (sops-update-key), in
+#      place of the host's previous key when the secrets file names one.
 #   3. Copies the installer's hardware configuration into the host directory.
 #   4. Lists secrets the host needs before users exist (password hashes) that
 #      the secrets file lacks, with the commands to add them.
@@ -50,7 +51,6 @@ writeShellApplication {
     fi
     host="$1"
     host_files "$host"
-    # `sudo` comes from PATH: the running system's.
     load_host_facts "$host"
 
     # 1. The key, on the filesystem that will hold it once the host's config
@@ -86,6 +86,7 @@ writeShellApplication {
       key="$base$key_file"
       echo "Host with an ephemeral root: its persistent filesystem is mounted at ''${mounted_at[0]}, so the key goes at $key."
     fi
+    # `sudo` comes from PATH: the running system's.
     if sudo test -e "$key"; then
       sudo test -e "$key.pub" || write_key_pub "$key" sudo
       echo "1. Host key exists: $key"
@@ -96,10 +97,10 @@ writeShellApplication {
 
     # 2. Access to the secrets file.
     recipient="$(cat "$key.pub")"
-    if grep -Fq "$recipient" .sops.yaml; then
+    if key_has_access "$recipient"; then
       echo "2. The key already has access to $secrets"
     else
-      sops-update-key add admin "$key" "$secrets"
+      grant_host_key "$key"
       echo "2. Granted the key access to $secrets"
     fi
 

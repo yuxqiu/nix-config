@@ -17,10 +17,7 @@
       persistence.directories = [ ".cache/codeburn" ];
       programs.dank-material-shell.plugins.codeburn = {
         enable = true;
-        # Point the provider script at the store path directly so it doesn't
-        # depend on the DMS systemd service inheriting the HM profile PATH.
         settings = {
-          cliPath = "${codeburn}/bin/codeburn";
           compactMode = true;
           # Seconds between refreshes; each runs the CLI once per bar. 300 is
           # the plugin's maximum (CodeBurnWidget.qml clamps to 5..300).
@@ -28,6 +25,10 @@
         };
       };
 
+      # The plugin's provider scripts run `codeburn` and `jq` from PATH. The
+      # DMS user service gets the Home Manager profile
+      # (/etc/profiles/per-user/$USER/bin) on its PATH through NixOS's
+      # /etc/environment.d/50-systemd-path.conf.
       home.packages = [
         codeburn
         pkgs.jq

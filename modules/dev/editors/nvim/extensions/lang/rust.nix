@@ -8,45 +8,36 @@
     }:
     lib.mkIf (config.dev.languages ? rust) {
       # rust-analyzer's "Run"/"Debug" code lenses send a cargo invocation;
-      # run it and show its output in a split titled `title`.
+      # run it and show its output in a split titled after the lens.
+      # vim.lsp.commands holds client-side handlers for any server's
+      # commands; these names are rust-analyzer's alone.
       programs.nixvim.extraConfigLua = ''
-        local ra_cargo_in_split = function(title)
-          return function(command)
-            local r = command.arguments[1]
-            local cmd = { "cargo", unpack(r.args.cargoArgs) }
-            if r.args.executableArgs and #r.args.executableArgs > 0 then
-              vim.list_extend(cmd, { "--", unpack(r.args.executableArgs) })
-            end
-            vim.system(cmd, { cwd = r.args.cwd, env = r.args.environment, text = true }, function(result)
-              vim.schedule(function()
-                if result.code == 0 then
-                  _G.open_result_split(title, vim.split(result.stdout or "", "\n"))
-                else
-                  _G.open_result_split(
-                    title .. " Error",
-                    vim.split(result.stderr or result.stdout or "Command failed", "\n")
-                  )
-                end
+        do
+          local function cargo_in_split(title)
+            return function(command)
+              local r = command.arguments[1]
+              local cmd = { "cargo", unpack(r.args.cargoArgs) }
+              if r.args.executableArgs and #r.args.executableArgs > 0 then
+                vim.list_extend(cmd, { "--", unpack(r.args.executableArgs) })
+              end
+              vim.system(cmd, { cwd = r.args.cwd, env = r.args.environment, text = true }, function(result)
+                vim.schedule(function()
+                  if result.code == 0 then
+                    _G.open_result_split(title, vim.split(result.stdout or "", "\n"))
+                  else
+                    _G.open_result_split(
+                      title .. " Error",
+                      vim.split(result.stderr or result.stdout or "Command failed", "\n")
+                    )
+                  end
+                end)
               end)
-            end)
+            end
           end
+          vim.lsp.commands["rust-analyzer.runSingle"] = cargo_in_split("Run Test")
+          vim.lsp.commands["rust-analyzer.debugSingle"] = cargo_in_split("Debug Test")
         end
       '';
-
-      programs.nixvim.autoCmd = [
-        {
-          event = [ "LspAttach" ];
-          callback.__raw = ''
-            function(args)
-              local client = vim.lsp.get_client_by_id(args.data.client_id)
-              if client and client.name == "rust_analyzer" then
-                vim.lsp.commands["rust-analyzer.runSingle"] = ra_cargo_in_split("Run Test")
-                vim.lsp.commands["rust-analyzer.debugSingle"] = ra_cargo_in_split("Debug Test")
-              end
-            end
-          '';
-        }
-      ];
 
       programs.nixvim.plugins.lsp.servers.rust_analyzer = {
         enable = true;

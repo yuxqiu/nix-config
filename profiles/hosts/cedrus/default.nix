@@ -27,7 +27,6 @@
 
         # networking
         config.flake.modules.nixos.dns
-        config.flake.modules.nixos.networking
         config.flake.modules.nixos.nm
         config.flake.modules.nixos.firewall
         config.flake.modules.nixos.opensnitch
@@ -37,7 +36,6 @@
         config.flake.modules.nixos.polkit
         config.flake.modules.nixos.hardening
         config.flake.modules.nixos.coredump
-        config.flake.modules.nixos.geoclue
         config.flake.modules.nixos.usbguard
         config.flake.modules.nixos.bt-proximity-lock
         config.flake.modules.nixos.session-keyring
@@ -57,6 +55,7 @@
         config.flake.modules.nixos.udev
         config.flake.modules.nixos.printing
         config.flake.modules.nixos.accessibility
+        config.flake.modules.nixos.geoclue
 
         # gaming
         config.flake.modules.nixos.steam
@@ -90,8 +89,7 @@
       homeManager.modules = [
         # base
         config.flake.modules.homeManager.base
-        config.flake.modules.homeManager.base-linux
-        config.flake.modules.homeManager.base-linux-desktop
+        config.flake.modules.homeManager.sops-tools
 
         # cli
         config.flake.modules.homeManager.fzf
@@ -107,6 +105,7 @@
         config.flake.modules.homeManager.gh
         config.flake.modules.homeManager.jj
         config.flake.modules.homeManager.proton-pass-cli
+        config.flake.modules.homeManager.ffmpeg
 
         # desktop
         config.flake.modules.homeManager.firefox
@@ -136,7 +135,6 @@
         config.flake.modules.homeManager.gtk
         config.flake.modules.homeManager.qt
         config.flake.modules.homeManager.wayscriber
-        config.flake.modules.homeManager.wlr-which-key
         config.flake.modules.homeManager.xdg
         config.flake.modules.homeManager.jan
         config.flake.modules.homeManager.quillway
@@ -175,13 +173,19 @@
         config.flake.modules.homeManager.hyperfine
         config.flake.modules.homeManager.poop
         config.flake.modules.homeManager.rex
+        config.flake.modules.homeManager.flamegraph
+        config.flake.modules.homeManager.tokei
+
+        # hardware
+        config.flake.modules.homeManager.zmk-studio
 
         # networking (home-manager)
         config.flake.modules.homeManager.nm
         config.flake.modules.homeManager.opensnitch
         config.flake.modules.homeManager.proton-vpn
+
+        # security
         config.flake.modules.homeManager.usbguard
-        config.flake.modules.homeManager.bluetooth
 
         # nix
         config.flake.modules.homeManager.nix
@@ -190,7 +194,6 @@
         config.flake.modules.homeManager.hydra-check
         config.flake.modules.homeManager.nh
         config.flake.modules.homeManager.os
-        config.flake.modules.homeManager.direnv
         config.flake.modules.homeManager.any-nix-shell
 
         # sound

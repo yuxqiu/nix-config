@@ -93,8 +93,10 @@
             ifuse --documents com.readdle.ReaddleDocsIPad "${chatMount}" -o allow_root
           '';
           backupCleanupCommand = ''
-            fusermount -u "${iosMount}" 2>/dev/null || true
-            fusermount -u "${chatMount}" 2>/dev/null || true
+            set -e
+            for m in "${iosMount}" "${chatMount}"; do
+              if mountpoint -q "$m"; then umount "$m"; fi
+            done
           '';
         };
       };
@@ -103,7 +105,7 @@
         "restic-backups-home".path = lib.mkAfter [ pkgs.rclone ];
         "restic-backups-ios".path = lib.mkAfter [
           pkgs.rclone
-          pkgs.fuse
+          pkgs.util-linux
           pkgs.ifuse
           pkgs.libimobiledevice
         ];

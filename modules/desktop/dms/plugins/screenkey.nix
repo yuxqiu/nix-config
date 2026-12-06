@@ -4,6 +4,8 @@ let
   # access to every keyboard. Instead of the input group, it runs that one
   # command through pkexec only while the visualizer is on; the polkit action
   # asks for the admin password (kept for polkit's usual few minutes).
+  # It is a flake package so the NixOS polkit action and the Home Manager
+  # plugin both name the same reader store path.
   screenkeyInput = pkgs: inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dms-screenkey-input;
 in
 {

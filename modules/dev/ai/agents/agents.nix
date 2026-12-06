@@ -11,6 +11,8 @@
     skills
     mcp
     pstack
+    mattpocock-skills
+    multi-agent-research
     harness
     agent-browser
     antigravity

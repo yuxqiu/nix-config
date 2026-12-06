@@ -1,6 +1,6 @@
-# VM test: the local route with an ephemeral root in the README's "Setting up a
-# machine" (graphical installer, converted in place). The disk is laid out the way the NixOS
-# graphical installer lays out LUKS + btrfs: LUKS2 opened as `luks-<uuid>`,
+# VM test: the local route with an ephemeral root (graphical installer,
+# converted in place). The disk is laid out the way the NixOS graphical
+# installer lays out LUKS + btrfs: LUKS2 opened as `luks-<uuid>`,
 # `/` on the btrfs top level, subvolumes `home` and `nix`, the ESP at /boot
 # with fmask/dmask 0077 (calamares-nixos-extensions config/modules/mount.conf
 # and partition.conf). `generic` stands in for the system the installer
@@ -158,8 +158,8 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import datetime
-    import json
     import os
+    import re
     import shutil
 
     disk = "/dev/vdb"
@@ -243,27 +243,27 @@ pkgs.testers.runNixOSTest {
             assert as_alice("cat ~/Documents/report").strip() == "report"
             desktop.succeed("test ! -e /home/alice/scratch")
             desktop.succeed("test -e /persist/home/alice/scratch")
-            desktop.shutdown()
 
-        with subtest("the converted system shut down without failing to unmount"):
-            boot()
-            desktop.succeed("findmnt -n -o FSTYPE / | grep -x tmpfs")
-            # systemd's record of each finished stop job in the previous boot
-            # (a job's start is logged too, without a result).
-            stops = [
-                json.loads(line)
-                for line in desktop.succeed(
-                    "journalctl -b -1 -o json --output-fields=UNIT,JOB_RESULT JOB_TYPE=stop"
-                ).splitlines()
-            ]
-            mounts = [s for s in stops if s.get("UNIT", "").endswith(".mount") and "JOB_RESULT" in s]
-            # The kept journal must cover the unmounts for their results to
-            # mean anything.
-            assert any(s["JOB_RESULT"] == "done" for s in mounts), "no unmount of the previous boot is in the journal"
-            failed = [s["UNIT"] for s in mounts if s["JOB_RESULT"] != "done"]
-            assert not failed, f"the previous shutdown failed to unmount: {failed}"
+        with subtest("the converted system shuts down without failing to unmount"):
+            desktop.shutdown()
+            # Read from the console, not the next boot's journal: /var/log is a
+            # mount here, so at shutdown systemd-journal-flush.service has
+            # journald stop writing to /var/log/journal while the other
+            # mounts are being unmounted. Whether an unmount's result reaches
+            # the kept journal is a race, and /var/log's and /persist's never
+            # do. journald forwards every message to the console
+            # (ForwardToConsole in nixpkgs' test-instrumentation.nix) in the
+            # order it reads them, and PID 1's last message is "Shutting
+            # down.", so once that is on the console every unmount result is.
+            desktop.wait_for_console_text(r"systemd\[1\]: .*Shutting down\.", timeout=datetime.timedelta(seconds=30))
+            console = desktop.get_console_log()
+            # systemd's unmount job messages (src/core/mount.c, systemd 262).
+            assert "Unmounted /persist." in console, "no unmount of the shutdown is on the console"
+            failed = re.findall(r"Failed unmounting (.*)\.", console)
+            assert not failed, f"the shutdown failed to unmount: {failed}"
 
         with subtest("the previous generation still boots the old root"):
+            boot()
             # Found by the system it boots, not by the entry's wording.
             entry = desktop.succeed("grep -lF 'init=${generic}/init' /boot/loader/entries/*.conf").strip()
             desktop.succeed(f"bootctl set-oneshot {os.path.basename(entry)}")

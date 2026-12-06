@@ -6,15 +6,6 @@
       lib,
       ...
     }:
-    let
-      math = import ./_math-snippets.nix {
-        languageId = "markdown";
-        displayDelimiters = {
-          open = "$$";
-          close = "$$";
-        };
-      };
-    in
     lib.mkIf (config.dev.languages ? markdown) {
       programs.vscode.profiles.default = {
         extensions = with pkgs.vscode-marketplace; [
@@ -29,8 +20,6 @@
           "markdown.extension.print.theme" = "dark";
           "markdown.updateLinksOnFileMove.enabled" = "prompt";
         };
-
-        inherit (math) keybindings languageSnippets;
       };
     };
 }

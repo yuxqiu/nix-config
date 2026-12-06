@@ -43,10 +43,6 @@
       dconf.settings."org/gnome/nautilus/preferences".default-folder-viewer = "list-view";
 
       xdg.mimeApps = {
-        associations.added = {
-          "inode/directory" = [ "org.gnome.Nautilus.desktop" ];
-        };
-
         defaultApplications = {
           "inode/directory" = [ "org.gnome.Nautilus.desktop" ];
         };
@@ -84,11 +80,7 @@
           window-rule = {
             match._props."app-id" = "^org\\.gnome\\.Nautilus$";
             background-effect.blur = true;
-            # matches libadwaita's popover radius
-            popups = {
-              geometry-corner-radius = 15;
-              background-effect.blur = true;
-            };
+            popups = config.lib.gtk.libadwaitaPopups;
           };
         }
         {

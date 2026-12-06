@@ -1,6 +1,6 @@
 {
   flake.modules.nixos.dns =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
     let
       dnscrypt-resolvers = pkgs.fetchFromGitHub {
         owner = "DNSCrypt";
@@ -13,72 +13,62 @@
       resolversMinisignKey = "RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3";
     in
     {
-      config = {
-        services.resolved.enable = true;
+      services.resolved.enable = true;
 
-        services.dnscrypt-proxy = {
-          enable = true;
-          settings = {
-            listen_addresses = [ "127.0.0.1:53" ];
+      services.dnscrypt-proxy = {
+        enable = true;
+        settings = {
+          listen_addresses = [ "127.0.0.1:53" ];
 
-            sources.public-resolvers = {
-              cache_file = "${dnscrypt-resolvers}/v3/public-resolvers.md";
-              minisign_key = resolversMinisignKey;
-            };
+          sources =
+            lib.genAttrs
+              [
+                "public-resolvers"
+                "relays"
+                "odoh-servers"
+                "odoh-relays"
+              ]
+              (list: {
+                cache_file = "${dnscrypt-resolvers}/v3/${list}.md";
+                minisign_key = resolversMinisignKey;
+              });
 
-            sources.relays = {
-              cache_file = "${dnscrypt-resolvers}/v3/relays.md";
-              minisign_key = resolversMinisignKey;
-            };
+          server_names = [
+            "odoh-cloudflare"
+            "odoh-snowstorm"
+            # Fallbacks when the ODoH servers are unreachable
+            "controld-unfiltered"
+            "mullvad-doh"
+          ];
 
-            sources.odoh-servers = {
-              cache_file = "${dnscrypt-resolvers}/v3/odoh-servers.md";
-              minisign_key = resolversMinisignKey;
-            };
-
-            sources.odoh-relays = {
-              cache_file = "${dnscrypt-resolvers}/v3/odoh-relays.md";
-              minisign_key = resolversMinisignKey;
-            };
-
-            server_names = [
-              "odoh-cloudflare"
-              "odoh-snowstorm"
-              # Fallbacks when the ODoH servers are unreachable
-              "controld-unfiltered"
-              "mullvad-doh"
+          anonymized_dns = {
+            skip_incompatible = true;
+            routes = [
+              {
+                server_name = "odoh-snowstorm";
+                via = [ "odohrelay-crypto-sx" ];
+              }
+              {
+                server_name = "odoh-cloudflare";
+                via = [ "odohrelay-crypto-sx" ];
+              }
             ];
-
-            # This creates the [anonymized_dns] section in dnscrypt-proxy.toml
-            anonymized_dns = {
-              skip_incompatible = true;
-              routes = [
-                {
-                  server_name = "odoh-snowstorm";
-                  via = [ "odohrelay-crypto-sx" ];
-                }
-                {
-                  server_name = "odoh-cloudflare";
-                  via = [ "odohrelay-crypto-sx" ];
-                }
-              ];
-            };
-
-            require_dnssec = true;
-            require_nolog = true;
-            require_nofilter = true;
-            odoh_servers = true;
-            dnscrypt_servers = true;
           };
-        };
 
-        services.resolved.settings.Resolve = {
-          DNS = "127.0.0.1";
-          FallbackDNS = "";
-          # Routes every domain to the global server, ahead of DNS servers
-          # that links (e.g. DHCP) bring.
-          Domains = [ "~." ];
+          require_dnssec = true;
+          require_nolog = true;
+          require_nofilter = true;
+          odoh_servers = true;
+          dnscrypt_servers = true;
         };
+      };
+
+      services.resolved.settings.Resolve = {
+        DNS = "127.0.0.1";
+        FallbackDNS = "";
+        # Routes every domain to the global server, ahead of DNS servers
+        # that links (e.g. DHCP) bring.
+        Domains = [ "~." ];
       };
     };
 }

@@ -1,6 +1,6 @@
 # Shared by os-install and os-bootstrap, prepended to each script's text.
 # Run from the flake root; `nix` comes from PATH, the system's Nix, matching
-# its daemon. Needs jq and age on PATH.
+# its daemon. Needs jq, yq (yq-go), grep, age and sops-update-key on PATH.
 
 die() {
   echo "${0##*/}: $*" >&2
@@ -8,7 +8,8 @@ die() {
 }
 
 # Sets the host's files in this flake (dir, secrets, hardware) and stops if
-# the host directory, its secrets file or .sops.yaml is missing.
+# the host directory, its secrets file or .sops.yaml is missing. The paths are
+# the ones flake/nixos.nix (hostFile) reads for every host.
 host_files() {
   dir="profiles/hosts/$1"
   secrets="$dir/secrets/$1.yaml"
@@ -41,6 +42,24 @@ missing_user_secrets() {
   while IFS= read -r name; do
     NAME="$name" yq -e 'has(strenv(NAME))' "$secrets" >/dev/null || echo "$name"
   done < <(jq -r '.secretsNeededForUsers[]' <<<"$facts")
+}
+
+# Whether the age recipient $1 is named in .sops.yaml, so sops-update-key
+# has granted it access.
+key_has_access() {
+  grep -Fq "$1" .sops.yaml
+}
+
+# grant_host_key <key>: gives the host key <key> (read from <key>.pub) access
+# to $secrets. A file the admin key alone can read has no host key yet; any
+# other already names the host's previous key, which a host with a new key no
+# longer holds, so the new key takes its place and access.
+grant_host_key() {
+  if [ "$(yq '.sops.age | length' "$secrets")" -gt 1 ]; then
+    sops-update-key replace admin "$1" "$secrets"
+  else
+    sops-update-key add admin "$1" "$secrets"
+  fi
 }
 
 # write_key_pub <key> [command prefix...]: writes <key>.pub, the key's

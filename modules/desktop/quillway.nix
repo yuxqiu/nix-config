@@ -3,8 +3,8 @@
   flake.modules.homeManager.quillway =
     { config, ... }:
     {
-      persistence.directories = [ ".local/share/quillway" ];
       imports = [ inputs.quillway.homeManagerModules.default ];
+      persistence.directories = [ ".local/share/quillway" ];
 
       services.quillway = {
         enable = true;

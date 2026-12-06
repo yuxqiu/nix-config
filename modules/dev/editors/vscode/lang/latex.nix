@@ -6,15 +6,6 @@
       lib,
       ...
     }:
-    let
-      math = import ./_math-snippets.nix {
-        languageId = "latex";
-        displayDelimiters = {
-          open = "\\[";
-          close = "\\]";
-        };
-      };
-    in
     lib.mkIf (config.dev.languages ? latex) {
       programs.vscode.profiles.default = {
         extensions = with pkgs.vscode-marketplace; [ james-yu.latex-workshop ];
@@ -60,11 +51,7 @@
             {
               name = "latexmk";
               command = "latexmk";
-              args = [
-                "-synctex=1"
-                "-interaction=nonstopmode"
-                "-file-line-error"
-                "-pdf"
+              args = config.dev.latex.latexmkFlags ++ [
                 "-outdir=%OUTDIR%"
                 "%DOC%"
               ];
@@ -79,12 +66,7 @@
             "editor.guides.bracketPairs" = false;
             "editor.defaultFormatter" = "James-Yu.latex-workshop";
           };
-          "umath.preview.EnableCursor" = false;
-          "umath.preview.renderer" = "katex";
-          "umath.preview.AutoAdjustPreviewPosition" = false;
         };
-
-        inherit (math) keybindings languageSnippets;
       };
     };
 }

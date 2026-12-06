@@ -3,7 +3,7 @@
   perSystem =
     { pkgs, self', ... }:
     {
-      # VM tests: nix build .#checks.<system>.<name> (sops-pq, sops-pq-install, ephemeral-root, desktop-convert, xray-proxy-specialisation)
+      # VM tests: nix build .#checks.<system>.<name>
       checks.sops-pq = import ../tests/sops-pq.nix {
         inherit pkgs;
         nixosSops = config.flake.modules.nixos.sops;
@@ -31,12 +31,13 @@
         nixosBase = config.flake.modules.nixos.base;
         genericBase = config.flake.modules.generic.base;
       };
-      # xray.nix and specialisation.nix are imported as files: their flake
-      # modules are parts of `nixos.cedrus` and `nixos.base`, which bring the
-      # whole host or base along.
+      # cedrus/xray.nix and specialisation.nix are imported as files: their
+      # flake modules are parts of `nixos.cedrus` and `nixos.base`, which bring
+      # the whole host or base along. cedrus/xray.nix brings `nixos.xray`.
       checks.xray-proxy-specialisation = import ../tests/xray-proxy-specialisation.nix {
         inherit pkgs;
-        nixosXray = (import ../profiles/hosts/cedrus/xray.nix).flake.modules.nixos.cedrus;
+        nixosXray =
+          (import ../profiles/hosts/cedrus/xray.nix { inherit config; }).flake.modules.nixos.cedrus;
         nixosDns = config.flake.modules.nixos.dns;
         nixosSpecialisation = (import ../modules/base/nixos/specialisation.nix).flake.modules.nixos.base;
         inherit (self'.packages) os-spec os-switch;

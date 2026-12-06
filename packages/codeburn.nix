@@ -2,12 +2,10 @@
 # Built from GitHub source using buildNpmPackage + tsup.
 # Recipe adapted from https://github.com/selfhost-it/codeburn-nix
 #
-# To update:
-#   1. Change `version`
-#   2. Update `hash` (set to "" and build — nix will tell you the correct hash)
-#   3. Update `npmDepsHash` (set to "" and build — nix will tell you the correct hash)
-#   4. Update `dashDeps.hash` the same way (dashboard lockfile in dash/)
-#   5. Run `nix build`
+# nix-update-git (its build-npm-package rule) updates `version` and the
+# source hash, not the two npm dependency hashes: after an update, set
+# `npmDepsHash` and `dashDeps.hash` to "" and build, and nix prints each
+# correct hash.
 {
   lib,
   buildNpmPackage,
@@ -29,9 +27,9 @@ buildNpmPackage rec {
 
   nodejs = nodejs_22;
 
-  # Since v0.9.16 the React web dashboard lives in `dash/` as a separate npm
-  # package with its own lockfile, and the root `build` script runs
-  # `cd dash && npm install && npm run build`. That nested install cannot reach
+  # The React web dashboard lives in `dash/` as a separate npm package with
+  # its own lockfile, and the root `build` script runs
+  # `cd dash && npm ci ... && npm run build`. That nested install cannot reach
   # the network in the sandbox, so its dependencies are vendored here as a
   # second fixed-output derivation and provisioned in `preBuild` instead.
   dashDeps = fetchNpmDeps {
@@ -70,7 +68,8 @@ buildNpmPackage rec {
         "return false"
     #   - Vercel AI Gateway report, fetched whenever AI_GATEWAY_API_KEY is set.
     substituteInPlace src/providers/vercel-gateway.ts \
-      --replace-fail "if (!key) return []" "if (true) return []"  '';
+      --replace-fail "if (!key) return []" "if (true) return []"
+  '';
 
   # Install the dashboard's dependencies from the vendored cache. The cache is
   # copied out of the store because npm needs write access to it, and
@@ -81,13 +80,6 @@ buildNpmPackage rec {
     npm_config_cache="$TMPDIR/dash-npm-cache" \
       npm ci --prefix dash --ignore-scripts --no-audit --no-fund
   '';
-
-  # tsup bundles src/cli.ts -> dist/cli.js with a #!/usr/bin/env node banner.
-  # The package.json `bin` field points to dist/cli.js, and `files: ["dist"]`
-  # means npm pack ships only that. buildNpmPackage's default install phase
-  # (npm pack + npm install --global into $out) handles the bin wrapper and
-  # patches the shebang to the nodejs derivation in the closure.
-  npmBuildScript = "build";
 
   meta = with lib; {
     description = "See where your AI coding tokens go - by task, tool, model, and project";

@@ -1,5 +1,6 @@
 # vm-run template `untrusted`: a plain guest that reaches the internet but
-# nothing local (see packages/vm-run.nix).
+# nothing local, judged by the host's networks when it starts (see
+# ../_launcher.nix).
 {
   flake.modules.homeManager.vm-run.programs.vm-run.templates.untrusted =
     { pkgs, ... }:

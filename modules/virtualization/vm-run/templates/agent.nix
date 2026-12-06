@@ -10,7 +10,7 @@ in
   flake.modules.homeManager.vm-run =
     { pkgs, ... }:
     let
-      # Runs on the host before each boot (vm-run.seed); its output lands in
+      # Runs on the host before each boot (vm-run.seeds); its output lands in
       # the guest user's home.
       seed = pkgs.writeShellApplication {
         name = "vm-run-agent-seed";

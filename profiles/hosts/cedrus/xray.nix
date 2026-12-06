@@ -1,3 +1,7 @@
+{ config, ... }:
+let
+  nixosXray = config.flake.modules.nixos.xray;
+in
 {
   flake.modules.nixos.cedrus =
     { lib, ... }:
@@ -85,14 +89,7 @@
           };
         in
         {
-          sops.secrets."xray.json" = {
-            restartUnits = [ "xray.service" ];
-          };
-
-          services.xray = {
-            enable = true;
-            settingsFile = config.sops.secrets."xray.json".path;
-          };
+          imports = [ nixosXray ];
 
           systemd.services.xray = {
             after = [ "network-online.target" ];

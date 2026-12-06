@@ -76,10 +76,6 @@
         inlayHints = true;
 
         onAttach = ''
-          if client.server_capabilities.foldingRangeProvider then
-            local win = vim.api.nvim_get_current_win()
-            vim.wo[win].foldexpr = "v:lua.vim.lsp.foldexpr()"
-          end
           if client.server_capabilities.codeLensProvider then
             vim.lsp.codelens.enable(true, { bufnr = bufnr })
           end
@@ -121,11 +117,16 @@
               key = "<2-LeftMouse>";
               action.__raw = ''
                 function()
-                  local lenses = vim.lsp.codelens.get({ bufnr = 0 })
-                  if #lenses > 0 then
+                  -- The first click of a double-click has moved the cursor
+                  -- to the clicked line. Lens ranges are 0-based.
+                  local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+                  local on_row = vim.iter(vim.lsp.codelens.get({ bufnr = 0 })):any(function(item)
+                    return item.lens.range.start.line == row
+                  end)
+                  if on_row then
                     vim.lsp.codelens.run()
                   else
-                    vim.fn.execute("normal! \\<2-LeftMouse>")
+                    vim.api.nvim_feedkeys(vim.keycode("<2-LeftMouse>"), "n", false)
                   end
                 end
               '';

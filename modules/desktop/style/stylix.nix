@@ -2,11 +2,7 @@
 
 {
   flake.modules.homeManager.stylix =
-    {
-      config,
-      pkgs,
-      ...
-    }:
+    { config, pkgs, ... }:
     {
       imports = [ inputs.stylix.homeModules.stylix ];
 
@@ -61,7 +57,5 @@
           size = 24;
         };
       };
-
-      home.file.".wallpapers".source = ./wallpapers;
     };
 }

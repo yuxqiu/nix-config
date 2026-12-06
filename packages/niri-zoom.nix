@@ -17,8 +17,6 @@ rustPlatform.buildRustPackage rec {
 
   cargoHash = "sha256-ISKNipvoRpaZ9mx6J9XUialXwuTrpRlNb+0Y5DaNIxY=";
 
-  doCheck = false;
-
   meta = {
     description = "External Ctrl+scroll magnifier/zoom tool for niri and other wlr-layer-shell/screencopy Wayland compositors";
     homepage = "https://github.com/Ahmedhossamdev/niri-zoom";

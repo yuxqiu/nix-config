@@ -26,6 +26,7 @@
 # machine reboots. It stops before wiping if a kept path or the key is
 # missing on the running machine.
 {
+  lib,
   writeShellApplication,
   age,
   coreutils,
@@ -33,12 +34,17 @@
   getent,
   gnugrep,
   gnutar,
+  grepcidr,
   jq,
   nixos-anywhere,
   openssh,
   sops-tools,
   yq-go,
 }:
+let
+  nonPublic = import ./lib/non-public-addresses.nix;
+  nonPublicRanges = lib.concatStringsSep " " (nonPublic.ipv4 ++ nonPublic.ipv6);
+in
 writeShellApplication {
   name = "os-install";
   # The commands run on the target over ssh are built here on purpose, with
@@ -51,6 +57,7 @@ writeShellApplication {
     getent
     gnugrep
     gnutar
+    grepcidr
     jq
     nixos-anywhere
     openssh
@@ -71,36 +78,32 @@ writeShellApplication {
     for arg in "$@"; do
       case "$arg" in
         --keep-state) keep_state=1 ;;
-        --phases) [ -z "$keep_state" ] || { echo "--keep-state sets nixos-anywhere's --phases itself" >&2; exit 1; }; flags+=("$arg") ;;
         *) flags+=("$arg") ;;
       esac
     done
+    if [ -n "$keep_state" ]; then
+      for arg in "''${flags[@]}"; do
+        case "$arg" in
+          --phases*) echo "--keep-state sets nixos-anywhere's --phases itself" >&2; exit 1 ;;
+        esac
+      done
+    fi
 
     # nixos-anywhere kexecs into its installer, which keeps only the
     # machine's own network: no VPN, nothing reached through a jump host. So
     # the target has to be a public address of the machine itself. Resolve it
     # as ssh would (aliases, HostName), then require every address it
-    # resolves to to be public: global IPv4 (not private, CGNAT, loopback,
-    # link-local, documentation, multicast or reserved) or global unicast IPv6
-    # (2000::/3, not documentation).
+    # resolves to to be outside packages/lib/non-public-addresses.nix.
+    # grepcidr exits 1 both for no match and for a pattern it rejects, so
+    # anything it prints on stderr is a failure.
     is_public_address() {
-      local a="$1"
-      if [[ "$a" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-        local n=$(( (BASH_REMATCH[1] << 24) + (BASH_REMATCH[2] << 16) + (BASH_REMATCH[3] << 8) + BASH_REMATCH[4] ))
-        local range base bits
-        for range in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 \
-          192.0.0.0/24 192.0.2.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/3; do
-          base="''${range%/*}"
-          bits="''${range#*/}"
-          IFS=. read -r o1 o2 o3 o4 <<<"$base"
-          (( (n >> (32 - bits)) == (((o1 << 24) + (o2 << 16) + (o3 << 8) + o4) >> (32 - bits)) )) && return 1
-        done
-        return 0
-      fi
-      case "''${a,,}" in
-        2001:db8:* | 2001:0db8:*) return 1 ;;
-        [23][0-9a-f][0-9a-f][0-9a-f]:* | [23][0-9a-f][0-9a-f]:* | [23][0-9a-f]:* | [23]:*) return 0 ;;
-        *) return 1 ;;
+      local status=0 err
+      err="$(grepcidr -s -x -e ${lib.escapeShellArg nonPublicRanges} 2>&1 >/dev/null <<<"$1")" || status=$?
+      [ -z "$err" ] || die "grepcidr could not check $1: $err"
+      case $status in
+        0) return 1 ;;
+        1) return 0 ;;
+        *) die "grepcidr could not check $1 (exit $status)" ;;
       esac
     }
     ssh_host="$(ssh -G "$target" | awk '$1 == "hostname" { print $2; exit }')"
@@ -117,6 +120,12 @@ writeShellApplication {
     load_host_facts "$host"
     mapfile -t missing_secrets < <(missing_user_secrets)
     [ "''${#missing_secrets[@]}" -eq 0 ] || die "$secrets lacks secrets $host needs before users exist, so those users would have no password: ''${missing_secrets[*]}; add them with: sops-update admin $secrets"
+    # A system that fails to evaluate fails here rather than after
+    # nixos-anywhere has wiped the target. Without the hardware file it is
+    # generated on the target first, so the system can only be evaluated then.
+    if [ -e "$hardware" ]; then
+      nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.drvPath" >/dev/null
+    fi
 
     # tmpfs, so the private key and kept state never touch this machine's disk.
     work="$(mktemp -d -p /dev/shm os-install.XXXXXXXX)"
@@ -153,7 +162,7 @@ writeShellApplication {
       [ -z "$missing" ] || die "kept paths missing on $target (create them there or drop them from the config):
     $missing"
       # The key's directory is kept, so it is at keyFile on the running
-      # machine with or without an ephemeral root.
+      # machine.
       ssh "$target" "test -s $(printf '%q' "$key_file")" || die "no age key on $target at $key_file"
 
       # Member names are relative to /, and unpack relative to the storage.
@@ -176,7 +185,7 @@ writeShellApplication {
       install -d -m 700 "$work/key"
       tar -C "$work/key" -xf "$work/state.tar" "''${key_file#/}"
       recipient="$(age-keygen -y "$work/key/''${key_file#/}")"
-      grep -Fq "$recipient" .sops.yaml || die "the kept key on $target has no access to $secrets; grant it with sops-update-key first"
+      key_has_access "$recipient" || die "the kept key on $target has no access to $secrets; grant it with sops-update-key first"
       echo "Copied $(du -h "$work/state.tar" | cut -f1) of kept state from $target; reusing its age key."
       anywhere=(--phases "kexec,disko,install")
     else
@@ -191,24 +200,14 @@ writeShellApplication {
       install -d -m 700 "$work/backup"
       cp .sops.yaml "$work/backup/.sops.yaml"
       cp "$secrets" "$work/backup/secrets.yaml"
-      # A reinstall wipes the machine and its old key: take the old key's
-      # access away (sops-update-key needs only its public key, read from
-      # `<path>.pub`) before granting the new one under the same name.
-      export HOST="$host"
-      old="$(yq '.keys[] | select(anchor == strenv(HOST))' .sops.yaml)"
-      if [ -n "$old" ]; then
-        echo "$old" > "$work/old-key.pub"
-        sops-update-key remove admin "$work/old-key" "$secrets"
-      fi
-      sops-update-key add admin "$key" "$secrets"
+      # A reinstall wipes the machine and its old key.
+      grant_host_key "$key"
       anywhere=(--extra-files "$root")
     fi
 
     generate=()
     if [ ! -e "$hardware" ]; then
       generate=(--generate-hardware-config nixos-generate-config "$hardware")
-    else
-      nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.drvPath" >/dev/null
     fi
 
     wiping=1

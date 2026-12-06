@@ -11,29 +11,54 @@
       ...
     }:
     let
-      inherit (inputs.self.packages.${pkgs.stdenv.hostPlatform.system}) dms-brightness;
-      # argv of `dms ipc call <args>`, for niri's spawn.
-      dmsIpcCall =
-        args:
-        [
-          "dms"
-          "ipc"
-          "call"
-        ]
-        ++ args;
+      # Changes the focused niri output's brightness through DMS IPC, so DMS
+      # shows its OSD. An external monitor is addressed by its DDC/CI i2c bus;
+      # the built-in panel (eDP/LVDS) gets an empty device, which DMS resolves
+      # to the internal panel.
+      dms-brightness = pkgs.writeShellApplication {
+        name = "dms-brightness";
+        runtimeInputs = with pkgs; [
+          jq
+        ];
+        text = ''
+          # Prints the DMS brightness device of the focused niri output:
+          # ddc:i2c-N from its connector's DDC i2c link, or nothing for the
+          # built-in panel (which has such a link too) or an output without one.
+          focused_output_device() {
+            local connector
+            connector=$(niri msg --json focused-output | jq -r '.name')
+
+            if [[ "$connector" == eDP-* || "$connector" == LVDS-* ]]; then
+              return 0
+            fi
+
+            local i2c_path
+            for i2c_path in /sys/class/drm/card*-"$connector"/ddc/i2c-dev/i2c-*; do
+              [[ -e "$i2c_path" ]] || continue
+              echo "ddc:i2c-''${i2c_path##*/i2c-}"
+              return 0
+            done
+          }
+
+          action="$1" # "increment" or "decrement"
+          amount="''${2:-1}"
+
+          exec dms ipc call brightness "$action" "$amount" "$(focused_output_device)"
+        '';
+      };
     in
     {
+      imports = [
+        inputs.dms.homeModules.dank-material-shell
+        inputs.dms-plugin-registry.homeModules.default
+        inputs.danksearch.homeModules.dsearch
+      ];
       persistence.directories = [
         ".local/state/dms"
         {
           directory = ".local/share/dankcal";
           mode = "0700";
         }
-      ];
-      imports = [
-        inputs.dms.homeModules.dank-material-shell
-        inputs.dms-plugin-registry.homeModules.default
-        inputs.danksearch.homeModules.dsearch
       ];
 
       programs.dank-material-shell = {
@@ -43,12 +68,17 @@
         enableDynamicTheming = false;
         enableCalendarEvents = false;
 
+        # settings.json is DMS's own file copied in unedited, so it carries
+        # whatever customThemeFile DMS last wrote; this sets the one in use.
         settings = builtins.fromJSON (builtins.readFile ./configs/settings.json) // {
           customThemeFile = "${inputs.dms-plugin-registry}/themes/catppuccin/theme.json";
         };
       };
 
       programs.dsearch.enable = true;
+
+      # Wallpapers for DMS's wallpaper picker to choose from.
+      home.file.".wallpapers".source = ./wallpapers;
 
       # Restart dms service when settings or plugins are changed
       systemd.user.services.dms.Unit.X-Restart-Triggers = [
@@ -96,7 +126,10 @@
           binds = {
             "Mod+Space" = {
               _props.hotkey-overlay-title = "Application Launcher";
-              spawn = dmsIpcCall [
+              spawn = [
+                "dms"
+                "ipc"
+                "call"
                 "spotlight"
                 "toggle"
               ];
@@ -104,7 +137,10 @@
 
             "Mod+V" = {
               _props.hotkey-overlay-title = "Clipboard Manager";
-              spawn = dmsIpcCall [
+              spawn = [
+                "dms"
+                "ipc"
+                "call"
                 "clipboard"
                 "toggle"
               ];
@@ -112,7 +148,10 @@
 
             "Mod+Slash" = {
               _props.hotkey-overlay-title = "Search Keybinds";
-              spawn = dmsIpcCall [
+              spawn = [
+                "dms"
+                "ipc"
+                "call"
                 "spotlight"
                 "toggleQuery"
                 "\\"
@@ -121,7 +160,10 @@
 
             "Mod+Shift+O" = {
               _props.hotkey-overlay-title = "Lock Screen";
-              spawn = dmsIpcCall [
+              spawn = [
+                "dms"
+                "ipc"
+                "call"
                 "lock"
                 "lock"
               ];
@@ -129,7 +171,10 @@
 
             "XF86AudioRaiseVolume" = {
               _props."allow-when-locked" = true;
-              spawn = dmsIpcCall [
+              spawn = [
+                "dms"
+                "ipc"
+                "call"
                 "audio"
                 "increment"
                 "5"
@@ -138,7 +183,10 @@
 
             "XF86AudioLowerVolume" = {
               _props."allow-when-locked" = true;
-              spawn = dmsIpcCall [
+              spawn = [
+                "dms"
+                "ipc"
+                "call"
                 "audio"
                 "decrement"
                 "5"
@@ -147,7 +195,10 @@
 
             "XF86AudioMute" = {
               _props."allow-when-locked" = true;
-              spawn = dmsIpcCall [
+              spawn = [
+                "dms"
+                "ipc"
+                "call"
                 "audio"
                 "mute"
               ];
@@ -155,7 +206,10 @@
 
             "XF86AudioMicMute" = {
               _props."allow-when-locked" = true;
-              spawn = dmsIpcCall [
+              spawn = [
+                "dms"
+                "ipc"
+                "call"
                 "audio"
                 "micmute"
               ];

@@ -28,8 +28,6 @@
           "netrw"
           "neo-tree"
           "snacks_dashboard"
-          "lazy"
-          "mason"
           "Trouble"
         ];
       };

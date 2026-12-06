@@ -11,7 +11,7 @@
       clearSshKeys = pkgs.writeShellScript "clear-ssh-keys" ''
         sock="$XDG_RUNTIME_DIR/${config.services.ssh-agent.socket}"
         if [ -S "$sock" ]; then
-          SSH_AUTH_SOCK="$sock" ${pkgs.openssh}/bin/ssh-add -D 2>/dev/null || true
+          SSH_AUTH_SOCK="$sock" ${pkgs.openssh}/bin/ssh-add -D
         fi
       '';
 
@@ -32,12 +32,13 @@
       '';
     in
     {
-      home.packages = [ inputs.ssh-agent-ac.packages.${pkgs.stdenv.system}.ssh-agent-ac ];
+      # Run by hand around a command that adds keys to the agent (e.g.
+      # `ssh-agent-ac pass-cli ssh-agent load …`), so each use of those keys
+      # needs confirmation.
+      home.packages = [ inputs.ssh-agent-ac.packages.${pkgs.stdenv.hostPlatform.system}.ssh-agent-ac ];
 
       services.ssh-agent = {
         enable = true;
-
-        defaultMaximumIdentityLifetime = null;
 
         askpassword = {
           enable = true;
@@ -60,8 +61,13 @@
         };
         Service = {
           ExecStart = "${watchSuspend}";
+          # Keys are cleared only while this watcher runs, so it comes back
+          # whenever gdbus exits. 5 restarts 2 s apart take 10 s, the edge of
+          # systemd's default start limit (5 starts in 10 s,
+          # DefaultStartLimitBurst and DefaultStartLimitIntervalSec), so a
+          # crash loop keeps being retried rather than leaving it stopped.
           Restart = "always";
-          RestartSec = 1;
+          RestartSec = 2;
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };

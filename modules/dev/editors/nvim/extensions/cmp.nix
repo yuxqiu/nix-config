@@ -109,33 +109,6 @@
       };
 
       plugins.friendly-snippets.enable = true;
-
-      extraConfigLua = ''
-        local ls = require("luasnip")
-        local s = ls.snippet
-        local t = ls.text_node
-        local i = ls.insert_node
-
-        ls.add_snippets("tex", {
-          s("im", { t("\\("), i(1), t("\\)"), i(0) }),
-          s("dm", { t("\\["), t({ "", "\t" }), i(1), t({ "", "\\]" }), i(0) }),
-        })
-
-        ls.add_snippets("latex", {
-          s("im", { t("\\("), i(1), t("\\)"), i(0) }),
-          s("dm", { t("\\["), t({ "", "\t" }), i(1), t({ "", "\\]" }), i(0) }),
-        })
-
-        ls.add_snippets("markdown", {
-          s("im", { t("$"), i(1), t("$"), i(0) }),
-          s("dm", { t({ "$$", "" }), i(1), t({ "", "$$" }), i(0) }),
-        })
-
-        ls.add_snippets("typst", {
-          s("im", { t("$"), i(1), t("$"), i(0) }),
-          s("dm", { t({ "$$", "" }), i(1), t({ "", "$$" }), i(0) }),
-        })
-      '';
     };
   };
 }

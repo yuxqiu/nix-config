@@ -3,13 +3,13 @@
   flake.modules.homeManager.nogon =
     { config, ... }:
     {
+      imports = [ inputs.nogon.homeModules.nogon ];
       persistence.directories = [
         {
           directory = ".local/state/nogon";
           mode = "0750";
         }
       ];
-      imports = [ inputs.nogon.homeModules.nogon ];
 
       services.nogon = {
         enable = true;

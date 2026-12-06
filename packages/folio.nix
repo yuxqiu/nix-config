@@ -56,10 +56,9 @@ buildNpmPackage rec {
     app.on("session-created", (s) => s.setSpellCheckerLanguages([]));'
   '';
 
-  # `npm run build` type-checks and bundles the renderer into dist/; its
-  # prebuild step copies pdf.js and Tesseract assets out of node_modules.
-  npmBuildScript = "build";
-
+  # The build (`npm run build`) type-checks and bundles the renderer into
+  # dist/; its prebuild step copies pdf.js and Tesseract assets out of
+  # node_modules.
   installPhase = ''
     runHook preInstall
 

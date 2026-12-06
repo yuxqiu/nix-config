@@ -1,10 +1,10 @@
 {
   flake.modules.homeManager.devin =
-    { pkgs, ... }:
+    { pkgs, config, ... }:
     {
       persistence.directories = [ ".local/share/devin" ];
       home.packages = [ pkgs.devin-cli ];
 
-      agents-md.destinations.devin = ".config/devin/AGENTS.md";
+      home.file.".config/devin/AGENTS.md".text = config.agents-md.content;
     };
 }

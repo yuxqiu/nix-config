@@ -48,26 +48,21 @@
           # Keep nothing from portal sessions on disk.
           "browser.cache.disk.enable" = false;
           "browser.cache.disk_cache_ssl" = false;
-          "browser.cache.offline.enable" = false;
           "pdfjs.disabled" = true;
 
-          # No background requests besides the portal's own.
-          "extensions.pocket.enabled" = false;
-          "extensions.pocket.onSaveRecs" = false;
+          # No new tab page fetches. Policies apply to every profile, so the
+          # main Firefox's extensions (uBlock Origin, nogon) load here too and
+          # make their own requests.
           "browser.topsites.contile.enabled" = false;
           "browser.newtabpage.enabled" = false;
-          "browser.newtabpage.activity-stream.section.highlights.includePocket" = false;
           "browser.newtabpage.activity-stream.discoverystream.enabled" = false;
-          "browser.newtabpage.activity-stream.feeds.snippets" = false;
           "browser.newtabpage.activity-stream.feeds.system.topstories" = false;
           "browser.newtabpage.activity-stream.feeds.system.topsites" = false;
           "browser.newtabpage.activity-stream.feeds.systemtick" = false;
           "browser.newtabpage.activity-stream.showSponsored" = false;
           "browser.newtabpage.activity-stream.showSponsoredTopSites" = false;
-          "browser.aboutHomeSnippets.updateUrl" = "";
           "browser.messaging-system.whatsNewPanel.enabled" = false;
           "browser.startup.homepage_override.mstone" = "ignore";
-          "browser.ping-centre.telemetry" = false;
           "browser.region.update.enabled" = false;
           "browser.search.update" = false;
           "browser.search.geoip.url" = "";

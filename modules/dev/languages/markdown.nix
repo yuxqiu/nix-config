@@ -3,7 +3,10 @@
     { pkgs, ... }:
     {
       dev.languages.markdown = {
-        packages = [ pkgs.markdown-oxide ];
+        packages = with pkgs; [
+          markdown-oxide
+          pandoc
+        ];
       };
     };
 }

@@ -3,7 +3,10 @@
     { pkgs, ... }:
     {
       dev.languages.typos = {
-        packages = [ pkgs.typos-lsp ];
+        packages = with pkgs; [
+          typos
+          typos-lsp
+        ];
       };
     };
 }

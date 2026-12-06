@@ -1,6 +1,7 @@
 @-moz-document url("about:home"), url("about:newtab") {
-    /* --- Restore pre-157 background and shortcut tile colors --- */
-    /* (157 uses near-black #131215 for the page and #252428 for tiles in dark) */
+    /* --- Lighter page background and shortcut tile colors --- */
+    /* (Firefox's dark default is near-black #131215 for the page and #252428
+       for tiles) */
     :root {
         --newtab-background-color: light-dark(#F9F9FB, #2B2A33) !important;
         /* also the tile's hover background */
@@ -16,15 +17,6 @@
 
     /* --- Hide small pin icon on shortcuts --- */
     .top-site-inner .icon-pin-small {
-        display: none !important;
-    }
-
-    /* --- Remove text from shortcuts (check pinning via the context menu) --- */
-    .top-site-outer {
-        vertical-align: middle !important;
-    }
-
-    .top-site-inner .title {
         display: none !important;
     }
 }

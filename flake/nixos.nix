@@ -62,31 +62,33 @@
 
   config.flake.nixosConfigurations =
     let
+      # A file of host `name`; packages/os-host-lib.sh (host_files) names
+      # the same secrets and hardware files for os-install and os-bootstrap.
       hostFile = name: file: ../profiles/hosts + "/${name}/${file}";
     in
     lib.mapAttrs (
       name: cfg:
       withSystem cfg.system (
-        { mv, ... }:
+        { pkgs, mv, ... }:
         inputs.nixpkgs.lib.nixosSystem {
-          inherit (cfg) system;
           specialArgs = {
-            inherit inputs mv;
+            inherit mv;
           };
           # Every host gets the flake-wide facts (generic.base), the flake's
-          # nixpkgs config, and its secrets file
+          # per-system pkgs (built from config.nixpkgs in
+          # modules/nix/nixpkgs.nix), and its secrets file
           # profiles/hosts/<host>/secrets/<host>.yaml.
           modules = [
             config.flake.modules.generic.base
             {
               system.stateVersion = cfg.stateVersion;
-              nixpkgs = { inherit (config.nixpkgs) config overlays; };
+              nixpkgs.pkgs = pkgs;
               sops.defaultSopsFile = hostFile name "secrets/${name}.yaml";
             }
           ]
           ++ cfg.modules
           # Generated hardware config (nixos-generate-config, written by
-          # os-install). It is a NixOS module, not a flake-parts one, so its name
+          # os-install and os-bootstrap). It is a NixOS module, not a flake-parts one, so its name
           # starts with "_" for import-tree to skip it and it is imported here.
           ++ lib.optional (builtins.pathExists (hostFile name "_hardware-configuration.nix")) (
             hostFile name "_hardware-configuration.nix"
@@ -98,7 +100,8 @@
             };
             home-manager.extraSpecialArgs = { inherit mv; };
             # Home Manager evaluates its own nixpkgs, so the facts and the
-            # nixpkgs config are passed in again.
+            # nixpkgs config are passed in again. Not useGlobalPkgs: Stylix's
+            # Home Manager module adds nixpkgs overlays, which that refuses.
             home-manager.sharedModules = [
               config.flake.modules.generic.base
               {

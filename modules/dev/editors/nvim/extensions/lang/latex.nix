@@ -10,19 +10,17 @@
       programs.nixvim = {
         extraPlugins = with pkgs.vimPlugins; [ vimtex ];
 
-        # vimtex is loaded eagerly (extraPlugins puts it in the "start"
-        # pack), so its own ftplugin auto-inits on the first tex/latex/bib
-        # FileType event before the lz-n "before" hook below would run.
-        # These must be set here (like mapleader in the nvim module's
-        # extraConfigLuaPre) so vimtex sees them at that first init instead
-        # of falling back to its default compiler (latexmk, which the
-        # tectonic engine doesn't install).
+        # vimtex is eager (extraPlugins puts it in the "start" pack) and its
+        # ftplugin initialises it on the first tex/bib FileType, so these
+        # globals must be set before that, or vimtex falls back to its
+        # default compiler (latexmk, which the tectonic engine doesn't
+        # install).
         globals = {
           vimtex_view_method = "sioyek";
           tex_flavor = "latex";
           vimtex_quickfix_mode = 2;
           # Treesitter (see plugins.treesitter.grammarPackages below) owns
-          # highlighting for tex/latex; vimtex's own legacy syntax highlighter
+          # highlighting for tex; vimtex's own legacy syntax highlighter
           # would otherwise clash with it and log a "Syntax highlighting is
           # controlled by Treesitter!" error on every tex buffer.
           vimtex_syntax_enabled = 0;
@@ -36,35 +34,17 @@
             }
           else
             {
-              # vimtex's default latexmk options already include
-              # -synctex=1 -interaction=nonstopmode -file-line-error.
               vimtex_compiler_method = "latexmk";
+              # vimtex adds the engine flag and the input file (-outdir only
+              # when out_dir is set, which it is not here).
+              vimtex_compiler_latexmk.options = config.dev.latex.latexmkFlags;
             }
         );
-
-        plugins.lz-n.plugins = [
-          {
-            __unkeyed-1 = "vimtex";
-            ft = [
-              "tex"
-              "latex"
-              "bib"
-            ];
-            after.__raw = ''
-              function()
-                vim.fn["vimtex#init"]()
-              end
-            '';
-          }
-        ];
 
         autoCmd = [
           {
             event = [ "FileType" ];
-            pattern = [
-              "tex"
-              "latex"
-            ];
+            pattern = [ "tex" ];
             callback.__raw = ''
               function()
                 vim.opt_local.wrap = true
@@ -100,8 +80,8 @@
                 delay = 0.4;
               };
               # texlab's \ref/\Cref inlay hints inline the full referenced
-              # figure/table caption as virtual text, which with wrap=true
-              # (above) can wrap across several screen lines mid-edit and
+              # figure/table caption as virtual text, which with soft wrap on
+              # for tex buffers can wrap across several screen lines mid-edit and
               # make it look like the cursor jumped. Ask texlab to stop
               # computing them...
               inlayHints = {

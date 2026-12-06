@@ -43,6 +43,20 @@ let
     ++ adminItem
   );
 
+  # Points sops at the age identity file $1: read directly when this user
+  # can, through sudo otherwise. Used both here and on remote hosts.
+  useKeyFile = ''
+    use_key_file() {
+      if [ -r "$1" ]; then
+        export SOPS_AGE_KEY_FILE="$1"
+      else
+        # sops splits this command with shlex, which reads printf %q quoting.
+        SOPS_AGE_KEY_CMD="$(printf 'sudo cat %q' "$1")"
+        export SOPS_AGE_KEY_CMD
+      fi
+    }
+  '';
+
   # Runs on the remote host: `run.sh <edit|reencrypt> <key> <file>`. The host
   # has sops from the sops NixOS module; nvim comes from nixpkgs for editing.
   remoteRun = writeText "sops-remote-run.sh" ''
@@ -52,11 +66,8 @@ let
     key_path="$2"
     file="$3"
     unset SOPS_AGE_KEY SOPS_AGE_KEY_FILE SOPS_AGE_KEY_CMD
-    if [ -r "$key_path" ]; then
-      export SOPS_AGE_KEY_FILE="$key_path"
-    else
-      export SOPS_AGE_KEY_CMD="sudo cat $key_path"
-    fi
+    ${useKeyFile}
+    use_key_file "$key_path"
     case "$mode" in
       edit) nix shell nixpkgs#neovim -c env EDITOR=nvim sops "$file" ;;
       reencrypt) sops rotate -i "$file" && sops updatekeys -y "$file" ;;
@@ -64,6 +75,7 @@ let
   '';
 
   lib-sh = ''
+    ${useKeyFile}
     # Every ssh/scp below shares one authenticated connection per host, so
     # a confirming agent (ssh-agent-ac) asks once instead of per command.
     ssh_ctl_dir="$(mktemp -d)"
@@ -131,11 +143,7 @@ let
           export SOPS_AGE_KEY_CMD=${lib.escapeShellArg adminKeyCmd}
           ;;
         *)
-          if [ -r "$1" ]; then
-            export SOPS_AGE_KEY_FILE="$1"
-          else
-            export SOPS_AGE_KEY_CMD="sudo cat $1"
-          fi
+          use_key_file "$1"
           ;;
       esac
     }
@@ -245,11 +253,13 @@ let
       ${lib-sh}
 
       usage() {
-        echo "Usage: sops-update-key <add|remove> <decrypt_key> <key> <file>" >&2
+        echo "Usage: sops-update-key <add|remove|replace> <decrypt_key> <key> <file>" >&2
         echo "Keys are admin, a local key path, or [user@]host:/path" >&2
         echo "  <decrypt_key>: a key that can read <file> now" >&2
-        echo "  add:    give <key> access to <file>" >&2
-        echo "  remove: take access from <key> (may be <decrypt_key> itself)" >&2
+        echo "  add:     give <key> access to <file>" >&2
+        echo "  remove:  take access from <key> (may be <decrypt_key> itself)" >&2
+        echo "  replace: swap the host key named after <file> (cedrus.yaml: &cedrus)" >&2
+        echo "           for <key>; the old key loses access" >&2
         echo "Only the .sops.yaml rule matching <file> changes; <file> gets a new data key." >&2
         exit 1
       }
@@ -259,7 +269,7 @@ let
       decrypt_key="$2"
       key="$3"
       file="$4"
-      case "$mode" in add | remove) ;; *) usage ;; esac
+      case "$mode" in add | remove | replace) ;; *) usage ;; esac
       [ -f "$file" ] || die "No such file: $file"
       pass_session_for "$decrypt_key" "$key"
 
@@ -293,6 +303,11 @@ let
       # Anchor already naming this key in `keys:`, if any.
       N="$(yq '.keys[] | select(. == strenv(V)) | anchor' "$sops_yaml")"
       export N
+      # The name a key gets for the file it is added for (cedrus.yaml gives
+      # &cedrus), matching the host keys; replace finds the key by it.
+      F="$(basename "$file_rel")"
+      F="''${F%.*}"
+      export F
 
       original="$(cat "$sops_yaml")"
       case "$mode" in
@@ -301,10 +316,7 @@ let
             die "Key already in the rule for $file_rel"
           fi
           if [ -z "$N" ]; then
-            # A new key is named after the file it was added for (cedrus.yaml
-            # gives &cedrus), matching the host keys.
-            N="$(basename "$file_rel")"
-            N="''${N%.*}"
+            N="$F"
             if [ "$(yq '[.keys[] | select(anchor == strenv(N))] | length' "$sops_yaml")" != 0 ]; then
               die "Another key is already named &$N in .sops.yaml"
             fi
@@ -318,10 +330,26 @@ let
             die "Key not in the rule for $file_rel"
           fi
           [ "$(wc -l <<<"$recipients")" -gt 1 ] || die "Refusing to remove the last key of $file_rel"
+          # The rule names its keys by alias, so a key without an anchor
+          # cannot be found in it to delete.
+          [ -n "$N" ] || die "Key in the rule for $file_rel has no &anchor in .sops.yaml; give it one in keys: and refer to it by alias"
           yq -i 'del(.creation_rules[env(I)].key_groups[0].age[] | select(alias == strenv(N)))' "$sops_yaml"
           if [ "$(yq '[.creation_rules[].key_groups[].age[] | select(alias == strenv(N))] | length' "$sops_yaml")" = 0 ]; then
             yq -i 'del(.keys[] | select(anchor == strenv(N)))' "$sops_yaml"
           fi
+          ;;
+        replace)
+          if grep -Fxq "$V" <<<"$recipients"; then
+            die "Key already in the rule for $file_rel"
+          fi
+          [ -z "$N" ] || die "Key already in .sops.yaml as &$N"
+          [ "$(yq '[.creation_rules[env(I)].key_groups[0].age[] | select(alias == strenv(F))] | length' "$sops_yaml")" = 1 ] ||
+            die "The rule for $file_rel has no key named &$F; give the key access with add"
+          # Every file whose rule names &F would need re-encrypting, but only
+          # $file_rel is.
+          [ "$(yq '[.creation_rules[].key_groups[].age[] | select(alias == strenv(F))] | length' "$sops_yaml")" = 1 ] ||
+            die "&$F is named by other rules too; replace it only for $file_rel by hand"
+          yq -i '(.keys[] | select(anchor == strenv(F))) = strenv(V)' "$sops_yaml"
           ;;
       esac
 

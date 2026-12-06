@@ -12,11 +12,14 @@
         # base
         config.flake.modules.nixos.base
 
+        # hardware
+        config.flake.modules.nixos.fstrim
+
         # networking
         config.flake.modules.nixos.dns
-        config.flake.modules.nixos.networking
         config.flake.modules.nixos.firewall
         config.flake.modules.nixos.tailscale
+        config.flake.modules.nixos.xray
 
         # security
         config.flake.modules.nixos.hardening
@@ -25,7 +28,6 @@
 
         # services
         config.flake.modules.nixos.journald
-        config.flake.modules.nixos.fstrim
 
         # user
         config.flake.modules.nixos.snowflake
@@ -35,7 +37,7 @@
       homeManager.stateVersion = "27.05";
       homeManager.modules = [
         # base
-        config.flake.modules.homeManager.base-linux
+        config.flake.modules.homeManager.base
 
         # cli
         config.flake.modules.homeManager.git

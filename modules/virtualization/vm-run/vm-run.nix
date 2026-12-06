@@ -1,4 +1,5 @@
-# vm-run: throwaway microVMs built from templates (packages/vm-run.nix).
+# vm-run: throwaway microVMs built from templates (the launcher is
+# ./_launcher.nix).
 #
 # Each template in `programs.vm-run.templates` is a NixOS module added to the
 # guest base below and built into a microvm.nix runner. Templates live in
@@ -15,17 +16,20 @@
     let
       cfg = config.programs.vm-run;
 
-      # Shared with the launcher (packages/vm-run.nix), which needs the same
-      # values. They are the same in every guest and on every run, so the
-      # guests all look alike to the programs inside them.
+      # Values the launcher and every guest share. They are the same in
+      # every guest and on every run, so the guests all look alike to the
+      # programs inside them.
       guest = {
+        # Where the guest mounts the run's `work` directory.
         workMount = "/work";
-        guestUser = "user";
+        # The guest's login user.
+        user = "user";
         # The first uid NixOS gives a normal user, and the `users` group.
-        guestUid = 1000;
-        guestGid = 100;
-        # An address no network uses; pasta answers DNS on it.
-        guestDns = "169.254.1.1";
+        uid = 1000;
+        gid = 100;
+        # An address no network uses (inside 169.254.0.0/16, link-local); pasta
+        # answers DNS on it, and it is the guest's only nameserver.
+        dns = "169.254.1.1";
       };
       # Where the run's seed directory (vm-run.seeds) is mounted in the guest.
       seedMount = "/run/vm-run-seed";
@@ -63,12 +67,12 @@
             user = lib.mkOption {
               type = lib.types.str;
               readOnly = true;
-              default = guest.guestUser;
+              default = guest.user;
               description = "The guest's login user.";
             };
             internet = lib.mkOption {
               type = lib.types.bool;
-              description = "Whether the guest gets a network device with internet access (and nothing local; see packages/vm-run.nix).";
+              description = "Whether the guest gets a network device with internet access (and nothing local; see _launcher.nix).";
             };
             seeds = lib.mkOption {
               type = lib.types.listOf lib.types.package;
@@ -103,8 +107,10 @@
           };
 
           config = {
-            # The guest reuses the host's package set, so its packages are the
-            # ones already built or cached for the host.
+            # The guest reuses this Home Manager configuration's package set
+            # (the host's nixpkgs with its config and overlays, plus
+            # Stylix's overlays), so most of its packages are the ones
+            # already built or cached for the host.
             nixpkgs.pkgs = pkgs;
             # Nothing in the guest outlives a run, so no state migration ever
             # depends on this.
@@ -127,9 +133,10 @@
 
             microvm = {
               hypervisor = "qemu";
-              # The CPU model: microvm.nix's `-cpu host` here, replaced per run
-              # by vm-run's choice (VM_RUN_CPU below; see packages/vm-run.nix).
-              # Defaults; `vm-run --cpus/--mem` override them per run.
+              # Defaults that a run overrides: the CPU model (microvm.nix's
+              # `-cpu host`) by vm-run's choice per x86_64 host vendor, and the CPU
+              # count and memory by `vm-run --cpus/--mem` (VM_RUN_CPU,
+              # VM_RUN_CPUS and VM_RUN_MEM below; see _launcher.nix).
               vcpu = lib.mkDefault 2;
               mem = lib.mkDefault 4096;
               # No control socket: a run ends by killing QEMU.
@@ -212,7 +219,7 @@
               '';
             };
 
-            # The guest's side of vm-run's network (packages/vm-run.nix):
+            # The guest's side of vm-run's network (_launcher.nix):
             # QEMU's user-mode network, inside a namespace that reaches only
             # the internet. DNS goes to pasta's forwarder; the user-mode
             # network's own DNS address would ask the namespace's empty
@@ -233,7 +240,7 @@
               matchConfig.Type = "ether";
               networkConfig.DHCP = "ipv4";
               dhcpV4Config.UseDNS = false;
-              dns = [ guest.guestDns ];
+              dns = [ guest.dns ];
             };
 
             users = {
@@ -245,7 +252,7 @@
                 isNormalUser = true;
                 # vm-run maps the caller's uid to this one, so mapped
                 # files belong to the guest user.
-                uid = guest.guestUid;
+                inherit (guest) uid;
                 group = "users";
                 extraGroups = [ "wheel" ];
               };
@@ -348,9 +355,10 @@
         ];
 
         home.packages = [
-          (inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.vm-run.override (
-            guest // { templates = lib.mapAttrs launcherTemplate cfg.templates; }
-          ))
+          (pkgs.callPackage ./_launcher.nix {
+            inherit guest;
+            templates = lib.mapAttrs launcherTemplate cfg.templates;
+          })
         ];
       };
     };

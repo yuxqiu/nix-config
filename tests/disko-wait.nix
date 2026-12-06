@@ -1,48 +1,21 @@
 # VM test: disko formats partitions only after udev has created their
 # /dev/disk/by-partlabel links. Each filesystem's preCreateHook runs
-# `udevadm wait "$device"` (as in profiles/hosts/dracaena/disko.nix), which
-# returns once the link exists and udevd has initialized it. The test lays out
-# an empty disk like dracaena's (ESP plus btrfs with @nix and @persist) and
-# checks that the waits ran on the label paths, mkfs succeeded, and both are
-# mounted by label.
+# `udevadm wait "$device"`, which returns once the link exists and udevd has
+# initialized it. The test lays out an empty disk with dracaena's layout
+# (profiles/hosts/dracaena/_disko-layout.nix: ESP plus btrfs with @nix and
+# @persist) and checks that the waits ran on the label paths, mkfs succeeded,
+# and both are mounted by label.
 {
   pkgs,
   disko,
 }:
 let
-  waitForPartition = ''udevadm wait --timeout=120 "$device" && echo "waited for $device" >&2'';
   scripts =
     (pkgs.nixos {
       imports = [ disko ];
-      disko.devices.disk.main = {
+      disko.devices = import ../profiles/hosts/dracaena/_disko-layout.nix {
         device = "/dev/vdb";
-        type = "disk";
-        content = {
-          type = "gpt";
-          partitions = {
-            ESP = {
-              size = "128M";
-              type = "EF00";
-              content = {
-                type = "filesystem";
-                format = "vfat";
-                mountpoint = "/boot";
-                preCreateHook = waitForPartition;
-              };
-            };
-            root = {
-              size = "100%";
-              content = {
-                type = "btrfs";
-                preCreateHook = waitForPartition;
-                subvolumes = {
-                  "@nix".mountpoint = "/nix";
-                  "@persist".mountpoint = "/persist";
-                };
-              };
-            };
-          };
-        };
+        storage = "/persist";
       };
       boot.loader.grub.enable = false;
       fileSystems."/" = {

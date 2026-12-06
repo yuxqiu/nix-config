@@ -1,12 +1,22 @@
+{ inputs, ... }:
 {
   flake.modules.homeManager.nvim =
     { pkgs, lib, ... }:
+    let
+      # mermaid-cli (`mmdc`) with Puppeteer launching chrome-headless-shell instead
+      # of the full `chromium` that nixpkgs' wrapper sets as
+      # PUPPETEER_EXECUTABLE_PATH. mmdc already launches the browser with
+      # `headless: "shell"`, the mode chrome-headless-shell implements.
+      mermaid-cli-headless-shell = pkgs.mermaid-cli.override {
+        chromium = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.chrome-headless-shell;
+      };
+    in
     {
       programs.nixvim = {
         extraPackages = with pkgs; [
           imagemagick
           ghostscript
-          mermaid-cli
+          mermaid-cli-headless-shell
         ];
 
         plugins.snacks = {
@@ -128,21 +138,9 @@
                     end
                   end
                 '';
-                keys = {
-                  term_normal = {
-                    __raw = ''
-                      {
-                        "<esc>",
-                        function()
-                          return "<C-\\><C-n>"
-                        end,
-                        mode = "t",
-                        expr = true,
-                        desc = "Exit terminal mode",
-                      }
-                    '';
-                  };
-                };
+                # snacks maps a double <Esc> in its terminals by default, which
+                # shadows the global terminal-mode <Esc> from keymaps.nix.
+                keys.term_normal = false;
               };
             };
             toggle = {

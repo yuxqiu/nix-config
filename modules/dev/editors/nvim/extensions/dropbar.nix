@@ -6,10 +6,10 @@
       _G._dropbar_orig_bar_enable = require("dropbar.configs").opts.bar.enable
     '';
 
+    # Render breadcrumbs in the winbar (top of each window, under bufferline).
+    # LSP -> treesitter fallback; clickable dropdown menus per segment.
     programs.nixvim.plugins.dropbar = {
       enable = true;
-      # Render breadcrumbs in the winbar (top of each window, under bufferline).
-      # LSP -> treesitter fallback; clickable dropdown menus per segment.
       settings.sources.path.preview = false;
       # Exclude terminal buffers — dropbar's default returns true for
       # `buftype == "terminal"`, overriding snacks.terminal's `winbar = ""`.

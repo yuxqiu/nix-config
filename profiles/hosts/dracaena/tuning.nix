@@ -1,24 +1,19 @@
 {
   flake.modules.nixos.dracaena = {
+    # Loads BBR at boot rather than relying on the sysctl write to autoload it.
     boot.kernelModules = [ "tcp_bbr" ];
+
     boot.kernel.sysctl = {
+      # BBR (Cardwell et al., ACM Queue 14(5), 2016); cubic is the kernel
+      # default. BBR paces best with fq; without it TCP paces with one
+      # hrtimer per socket (net/ipv4/tcp_bbr.c).
       "net.core.default_qdisc" = "fq";
       "net.ipv4.tcp_congestion_control" = "bbr";
 
-      "net.core.rmem_max" = 33554432;
-      "net.core.wmem_max" = 33554432;
-      "net.ipv4.tcp_rmem" = "4096 87380 33554432";
-      "net.ipv4.tcp_wmem" = "4096 65536 33554432";
-      "net.core.netdev_max_backlog" = 32768;
-      "net.ipv4.tcp_max_syn_backlog" = 8192;
-
-      "net.ipv4.tcp_slow_start_after_idle" = 0;
-      "net.ipv4.tcp_fastopen" = 3;
+      # Packetization-layer PMTUD (RFC 4821), only once an ICMP black hole
+      # is detected (ip-sysctl.rst tcp_mtu_probing): clients reach this
+      # host through tunnels that can drop ICMP.
       "net.ipv4.tcp_mtu_probing" = 1;
-      "net.ipv4.tcp_tw_reuse" = 1;
-      "net.ipv4.tcp_fin_timeout" = 30;
     };
-
-    systemd.services.xray.serviceConfig.LimitNOFILE = 1048576;
   };
 }

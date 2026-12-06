@@ -4,6 +4,7 @@
 }:
 {
   flake.modules.homeManager.flatpak = {
+    imports = [ inputs.nix-flatpak.homeManagerModules.nix-flatpak ];
     persistence.directories = [
       ".var"
       {
@@ -11,7 +12,6 @@
         mode = "0700";
       }
     ];
-    imports = [ inputs.nix-flatpak.homeManagerModules.nix-flatpak ];
 
     services.flatpak = {
       enable = true;

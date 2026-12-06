@@ -22,7 +22,6 @@
         autosuggestion.enable = true;
         syntaxHighlighting.enable = true;
 
-        # Enable Oh My Zsh
         oh-my-zsh = {
           enable = true;
           plugins = [
@@ -34,7 +33,6 @@
           theme = "robbyrussell";
         };
 
-        # Aliases
         shellAliases = {
           sudo = "sudo ";
           open = "${pkgs.xdg-utils}/bin/xdg-open";
@@ -42,17 +40,14 @@
 
         siteFunctions = {
           gc-pip = ''
-            for pkg in $(python3 -m pip list --not-required --format=freeze 2>/dev/null | cut -d= -f1 | tail -n +3); do
+            # pip lists itself; removing it mid-loop would stop every later uninstall.
+            for pkg in $(python3 -m pip list --not-required --exclude pip --format=freeze 2>/dev/null | cut -d= -f1); do
                 echo -n "Removing $pkg ... " ;
                 python3 -m pip uninstall -y "$pkg" >/dev/null 2>&1 && echo "removed" || echo "skipped (protected or undeletable)";
             done
           '';
           gc-kondo = "${pkgs.kondo}/bin/kondo";
           gc-nix = "nix-collect-garbage -d";
-          gc-hm = ''
-            home-manager expire-generations now
-            gc-nix
-          '';
           gc-nixos = ''
             sudo nix-env --delete-generations old -p /nix/var/nix/profiles/system
             gc-nix
@@ -61,7 +56,7 @@
         };
       };
 
-      # oh-my-zsh clipboard plugin dependencies
+      # wl-copy/wl-paste, used by oh-my-zsh's lib/clipboard.zsh (clipcopy, clippaste).
       home.packages = [ pkgs.wl-clipboard ];
     };
 }

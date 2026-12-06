@@ -1,6 +1,19 @@
 {
   flake.modules.homeManager.pointer =
-    { pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      inherit (config.lib.stylix.colors) withHashtag;
+      # Popup opacity as a two-digit hex alpha channel, rounded to nearest,
+      # for the menu's #RRGGBBAA background.
+      popupAlphaHex = lib.fixedWidthString 2 "0" (
+        lib.toHexString (builtins.floor (config.stylix.opacity.popups * 255 + 0.5))
+      );
+    in
     {
       home.packages = with pkgs; [
         wl-kbptr
@@ -19,10 +32,11 @@
         button=left
       '';
 
+      programs.wlr-which-key.enable = true;
       programs.wlr-which-key.extraMenus.pointer = {
-        background = "#282828d0";
-        color = "#fbf1c7";
-        border = "#8ec07c";
+        background = withHashtag.base00 + popupAlphaHex;
+        color = withHashtag.base05;
+        border = withHashtag.base0C;
         separator = " ➜ ";
         border_width = 2;
         corner_r = 10;
@@ -111,6 +125,10 @@
             keep_open = true;
           }
         ];
+      };
+
+      wayland.windowManager.niri.settings.binds."Mod+M" = {
+        spawn-sh = "wlr-which-key pointer";
       };
     };
 }

@@ -16,7 +16,6 @@
         };
         disable_filetype = [
           "TelescopePrompt"
-          "spectre_panel"
           "grug-far"
         ];
         fast_wrap = {

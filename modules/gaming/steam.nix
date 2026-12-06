@@ -26,9 +26,15 @@
       extraCompatPackages = with pkgs; [
         proton-ge-bin
       ];
+      # nixpkgs' defaults, written out so the closed ports stay visible and a
+      # changed default can't open them.
       remotePlay.openFirewall = false;
       dedicatedServer.openFirewall = false;
       localNetworkGameTransfers.openFirewall = false;
     };
+
+    # 32-bit games play sound through the 32-bit build of ALSA's PipeWire
+    # plugin, which this adds.
+    services.pipewire.alsa.support32Bit = true;
   };
 }

@@ -6,7 +6,6 @@
   flake.modules.generic.base = {
     options.tailnet = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
-      default = { };
       example = {
         my-host = "my-host.tailnet-name.ts.net";
       };

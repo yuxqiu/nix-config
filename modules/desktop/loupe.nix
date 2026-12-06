@@ -1,6 +1,11 @@
 {
   flake.modules.homeManager.loupe =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       home.packages = with pkgs; [
         loupe
@@ -20,11 +25,7 @@
         {
           window-rule = {
             match._props."app-id" = "^org\\.gnome\\.Loupe$";
-            # matches libadwaita's popover radius
-            popups = {
-              geometry-corner-radius = 15;
-              background-effect.blur = true;
-            };
+            popups = config.lib.gtk.libadwaitaPopups;
           };
         }
       ];

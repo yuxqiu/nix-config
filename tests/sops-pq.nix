@@ -8,13 +8,16 @@
   genericBase,
 }:
 let
-  inherit (import ./lib/fakes.nix { inherit pkgs; })
+  inherit (import ./lib/fakes.nix { inherit pkgs nixosSops genericBase; })
     sshKeys
     keyFile
-    fakePassCli
-    hostFactsFile
+    hostConfig
+    writeGreeting
+    sops-tools
+    hostFacts
     fakeNix
     ;
+  hostFactsFile = pkgs.writeText "host-facts.json" (builtins.toJSON hostFacts);
 
   # Records its arguments, keeps a copy of the --extra-files tree (deleted by
   # os-install when it exits) and, like the real one, writes the hardware
@@ -59,7 +62,6 @@ let
     esac
   '';
 
-  sops-tools = pkgs.callPackage ../packages/sops-tools.nix { proton-pass-cli = fakePassCli; };
   os-install = pkgs.callPackage ../packages/os-install.nix {
     nixos-anywhere = fakeNixosAnywhere;
     # The fake ssh, with the real ssh-keygen.
@@ -72,11 +74,6 @@ let
     };
     inherit sops-tools;
   };
-
-  # SOPS_EDITOR for creating a secrets file: replaces its content.
-  writeGreeting = pkgs.writeShellScript "write-greeting" ''
-    echo "greeting: hello" > "$1"
-  '';
 in
 pkgs.testers.runNixOSTest {
   name = "sops-pq";
@@ -85,18 +82,7 @@ pkgs.testers.runNixOSTest {
   globalTimeout = 120;
 
   nodes.host = {
-    # genericBase declares the `persistence` options the sops module sets.
-    imports = [
-      nixosSops
-      genericBase
-    ];
-    services.openssh.enable = true;
-    users.users.root.openssh.authorizedKeys.keys = [ sshKeys.snakeOilEd25519PublicKey ];
-    # Outside the store, so the test can deliver re-encrypted files at run
-    # time the way a redeploy would.
-    sops.defaultSopsFile = "/etc/test-secrets/host.yaml";
-    sops.validateSopsFiles = false;
-    sops.secrets.greeting = { };
+    imports = [ hostConfig ];
     environment.systemPackages = [ pkgs.age ];
   };
 
@@ -222,7 +208,11 @@ pkgs.testers.runNixOSTest {
             ("add admin admin secrets/none.yaml", "No .sops.yaml rule matches"),
             ("remove admin admin secrets/other.yaml", "last key"),
             ("add admin /root/stranger.txt secrets/host.yaml", "already named &host"),
-                ("add /root/stranger.txt /root/stranger.txt secrets/other.yaml", "restored"),
+            ("add /root/stranger.txt /root/stranger.txt secrets/other.yaml", "restored"),
+            ("replace admin /root/stranger.txt secrets/none.yaml", "No .sops.yaml rule matches"),
+            ("replace admin /root/stranger.txt secrets/other.yaml", "no key named &other"),
+            (f"replace admin {hostkey} secrets/host.yaml", "already in the rule"),
+            ("replace /root/stranger.txt /root/stranger.txt secrets/host.yaml", "restored"),
         ]:
             out = admin.fail(f"cd /root/repo && sops-update-key {cmd} 2>&1")
             assert why in out, f"{cmd}: {out}"

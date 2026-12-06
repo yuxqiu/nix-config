@@ -4,16 +4,12 @@
     { pkgs, ... }:
     let
       pstack = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.pstack;
-      agents = pkgs.runCommand "pstack-claude-agents" { } ''
-        mkdir -p "$out/.claude-plugin"
-        cp ${pstack.src}/plugins/pstack/.claude-plugin/plugin.json \
-          "$out/.claude-plugin/plugin.json"
-        cp -r ${pstack.src}/plugins/pstack/agents "$out/agents"
-      '';
     in
     {
+      # The skills' scripts run under bun from PATH: watch-pr and ship-pr
+      # (`#!/usr/bin/env bun`) and statechart (`exec bun`).
       home.packages = [ pkgs.bun ];
-      programs.claude-code.plugins.pstack = agents;
+      programs.claude-code.plugins.pstack = "${pstack}/plugin";
 
       skills.sources.pstack = "${pstack}/skills";
     };

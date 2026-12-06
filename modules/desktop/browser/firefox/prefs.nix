@@ -2,8 +2,10 @@
   flake.modules.homeManager.firefox = {
     # applied after arkenfox's user.js (preConfig), so these override it
     programs.firefox.profiles.default.settings = {
-      # stylix: prevent auto disabling extensions installed inside firefox
-      # https://github.com/nix-community/home-manager/issues/6398#issuecomment-2958982664
+      # Enable extensions placed in the profile without the manual approval
+      # Firefox asks for otherwise; Home Manager's
+      # programs.firefox.profiles.<name>.extensions.packages documents this
+      # pref as the way to do that.
       "extensions.autoDisableScopes" = 0;
       "extensions.update.autoUpdateDefault" = false;
 
@@ -46,9 +48,6 @@
       # email tracking: no data collection, enable protection
       "privacy.trackingprotection.emailtracking.data_collection.enabled" = false;
       "privacy.trackingprotection.emailtracking.enabled" = true;
-
-      # allow macos native fullscreen
-      "full-screen-api.macos-native-full-screen" = true;
 
       # disable all promos
       "browser.contentblocking.report.vpn-promo.url" = "";
@@ -114,8 +113,8 @@
       # don't close browser when last tab is closed
       "browser.tabs.closeWindowWithLastTab" = false;
 
-      # Let's Encrypt starts to drop OCSP Support
-      # Also, there are privacy concerns regarding OCSP
+      # Each OCSP query tells the CA which site is being visited, and Let's
+      # Encrypt certificates no longer carry an OCSP URL (CRLs instead).
       "security.OCSP.enabled" = 0;
       "security.OCSP.require" = false;
 
@@ -149,7 +148,8 @@
       # disable geo location
       "geo.provider.network.url" = "";
 
-      # enable RFP via FPP
+      # FPP with every RFP target except prefers-color-scheme, instead of RFP
+      # itself
       # https://bugzilla.mozilla.org/show_bug.cgi?id=1732114
       "privacy.resistFingerprinting" = false;
       "privacy.fingerprintingProtection" = true;

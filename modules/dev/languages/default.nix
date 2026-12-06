@@ -2,7 +2,8 @@
   flake.modules.homeManager.languages =
     { lib, config, ... }:
     {
-      # Editor wiring lives in editors/<editor>/lang/<lang>.nix, guarded by
+      # Editor wiring lives in editors/<editor>/lang/<lang>.nix (nvim's in
+      # editors/nvim/extensions/lang/), guarded by
       # `config.dev.languages ? <lang>`.
       options.dev.languages = lib.mkOption {
         type = lib.types.attrsOf (

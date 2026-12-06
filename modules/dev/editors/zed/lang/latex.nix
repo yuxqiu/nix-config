@@ -43,12 +43,7 @@
                     else
                       {
                         executable = "latexmk";
-                        args = [
-                          "-pdf"
-                          "-interaction=nonstopmode"
-                          "-synctex=1"
-                          "%f"
-                        ];
+                        args = config.dev.latex.latexmkFlags ++ [ "%f" ];
                       }
                   );
                 };

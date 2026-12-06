@@ -133,25 +133,13 @@ let
 in
 {
   flake.modules.homeManager.agents-md =
-    { lib, config, ... }:
+    { lib, ... }:
     {
-      options.agents-md.destinations = lib.mkOption {
-        type = lib.types.attrsOf lib.types.str;
-        default = { };
-        description = "Map of agent names to their AGENTS.md destination paths relative to $HOME.";
-      };
-
       options.agents-md.content = lib.mkOption {
         type = lib.types.str;
+        default = agentsMd;
         readOnly = true;
-        description = "The shared AGENTS.md content, for agents that ingest it via a non-AGENTS.md path (e.g. Claude Code's CLAUDE.md).";
+        description = "The shared AGENTS.md text; each agent module installs it where that agent reads it.";
       };
-
-      config.agents-md.content = agentsMd;
-
-      config.home.file = lib.mapAttrs' (_name: path: {
-        name = path;
-        value.text = agentsMd;
-      }) config.agents-md.destinations;
     };
 }

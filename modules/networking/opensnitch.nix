@@ -18,6 +18,10 @@
       systemd.user.services.opensnitch-ui = {
         Service = {
           Restart = "on-failure";
+          # 5 restarts 5 s apart take 25 s, past systemd's default start
+          # limit (5 starts in 10 s, DefaultStartLimitBurst and
+          # DefaultStartLimitIntervalSec), so repeated crashes are retried
+          # rather than leaving the service stopped.
           RestartSec = "5";
         };
       };
@@ -27,17 +31,11 @@
         {
           window-rule = {
             match._props."app-id" = "opensnitch_ui";
+            open-floating = true;
             background-effect.blur = true;
             opacity = config.stylix.opacity.popups;
             # menu translucency comes from modules/desktop/style/qt.nix
             popups.background-effect.blur = true;
-          };
-        }
-
-        {
-          window-rule = {
-            match._props."app-id" = "opensnitch_ui$";
-            open-floating = true;
           };
         }
       ];

@@ -2,6 +2,15 @@
    The findbar floats as a pill at the top right of the page. */
 
 :root {
+    --br1: 6px;
+    --button-hover-bgcolor: light-dark(
+        rgba(70, 70, 70, 0.1),
+        rgba(170, 170, 170, 0.2)
+    ) !important;
+    --button-active-bgcolor: light-dark(
+        rgba(70, 70, 70, 0.15),
+        rgba(170, 170, 170, 0.3)
+    ) !important;
     /* Background of the search field and its option buttons, which read as
        one field. */
     --find-field-background: rgba(165, 165, 165, 0.1);
@@ -143,9 +152,10 @@ findbar {
        (via the flex="1" attribute) plus overflow-inline:hidden. Per spec,
        a flex item's automatic min-width only falls back to its content
        size when overflow is visible; with overflow hidden it's 0 instead.
-       Since the outer findbar is now shrink-to-fit (width:auto) there's no
-       free space to grow into, so that flex-basis:0%/min-width:0 combo
-       collapsed this element (and everything inside it) to 0 width. */
+       The findbar is shrink-to-fit (width:auto), so there is no free space
+       to grow into, and flex-basis:0%/min-width:0 would collapse this
+       element (and everything inside it) to 0 width. Sizing it to its
+       content with overflow visible keeps it as wide as its children. */
     flex: 0 0 auto !important;
     overflow: visible !important;
     /* One focus ring around the textbox and the option buttons, which read

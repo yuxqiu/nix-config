@@ -3,7 +3,6 @@
     {
       config,
       lib,
-      pkgs,
       ...
     }:
     {
@@ -23,11 +22,14 @@
         settings = lib.mapAttrs (_: hostName: { HostName = hostName; }) config.tailnet // {
           # base config
           "*" = {
+            # ssh_config(5) defaults, written out: the agent is never
+            # forwarded to a host, and used keys aren't added to it.
             forwardAgent = false;
             addKeysToAgent = "no";
-            compression = false;
+            # Probe an idle server every 5 min (owner's choice; ssh_config(5)
+            # default: off). With the default ServerAliveCountMax of 3 a dead
+            # connection is dropped after about 15 min instead of hanging.
             serverAliveInterval = 300;
-            serverAliveCountMax = 3;
             hashKnownHosts = true;
             userKnownHostsFile = "~/.local/state/ssh/known_hosts";
           };
@@ -35,12 +37,6 @@
 
         includes = [ "config.d/*" ];
         enableDefaultConfig = false;
-      };
-
-      home.packages = [ pkgs.mosh ];
-      programs.zsh.shellAliases = {
-        # Immortal ssh
-        sshx = ''mosh "$@" -- screen -s -/bin/bash -qRRUS "mosh-''${HOSTNAME}"'';
       };
     };
 }

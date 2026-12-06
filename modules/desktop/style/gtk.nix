@@ -20,5 +20,13 @@
           background-color: alpha(@popover_bg_color, ${toString config.stylix.opacity.popups});
         }
       '';
+
+      # niri window-rule `popups` block for libadwaita apps: blur behind their
+      # popovers, clipped to libadwaita's popover radius of 15 px
+      # ($popover_radius = $menu_radius + 6 in src/stylesheet/_common.scss).
+      lib.gtk.libadwaitaPopups = {
+        geometry-corner-radius = 15;
+        background-effect.blur = true;
+      };
     };
 }

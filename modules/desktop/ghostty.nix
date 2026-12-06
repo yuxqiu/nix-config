@@ -1,12 +1,12 @@
 {
   flake.modules.homeManager.ghostty =
-    { lib, pkgs, ... }:
     {
-      # Glyphs neither FiraCode nor the emoji font has (e.g. Lean's ↦, ⟦),
-      # or text-presentation requests like ✝ + VS15, otherwise land on random
-      # system fonts. Add JuliaMono (broad math/Unicode coverage) as the last
-      # fallback; it must stay after the emoji font, or it takes over emoji
-      # such as ⭐ ✅ ❌ that it also has monochrome glyphs for.
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    {
       programs.ghostty = {
         enable = true;
         clearDefaultKeybinds = true;
@@ -18,6 +18,11 @@
           background-blur = true;
           quit-after-last-window-closed = false;
 
+          # Glyphs neither FiraCode nor the emoji font has (e.g. Lean's ↦, ⟦),
+          # or text-presentation requests like ✝ + VS15, otherwise land on random
+          # system fonts. Add JuliaMono (broad math/Unicode coverage) as the last
+          # fallback; it must stay after the emoji font, or it takes over emoji
+          # such as ⭐ ✅ ❌ that it also has monochrome glyphs for.
           font-family = lib.mkAfter [ "JuliaMono" ];
 
           keybind = [
@@ -27,7 +32,7 @@
             "ctrl+alt+shift+p=toggle_command_palette"
             "ctrl+alt+shift+w=close_tab:this"
             "ctrl+alt++=increase_font_size:1"
-            "ctrl+alt+=increase_font_size:1"
+            "ctrl+alt+equal=increase_font_size:1"
             "ctrl+alt+-=decrease_font_size:1"
             "ctrl+alt+0=reset_font_size"
             "ctrl+alt+shift+f=start_search"
@@ -89,11 +94,7 @@
         {
           window-rule = {
             match._props."app-id" = "^com\\.mitchellh\\.ghostty$";
-            # matches libadwaita's popover radius
-            popups = {
-              geometry-corner-radius = 15;
-              background-effect.blur = true;
-            };
+            popups = config.lib.gtk.libadwaitaPopups;
           };
         }
       ];

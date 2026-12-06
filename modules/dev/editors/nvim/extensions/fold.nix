@@ -51,12 +51,11 @@
       }
     ];
 
+    # nvim-ufo makes the folds (foldmethod=manual) from its providers, and
+    # only in windows with folding enabled; foldlevel 99 opens them all.
     programs.nixvim.opts = {
-      foldmethod = "expr";
-      foldexpr = "v:lua.vim.treesitter.foldexpr()";
       foldcolumn = "1";
-      foldnestmax = 10;
-      foldenable = false;
+      foldenable = true;
       foldlevel = 99;
     };
   };

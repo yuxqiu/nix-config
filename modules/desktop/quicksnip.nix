@@ -6,7 +6,7 @@
       ...
     }:
     {
-      home.packages = [ inputs.quicksnip.packages.${pkgs.stdenv.system}.default ];
+      home.packages = [ inputs.quicksnip.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 
       # QuickSnip reads $XDG_CONFIG_HOME/quickshell/QuickSnip/settings.json
       # (shell.qml); the package passes its QML directory to quickshell with -p,

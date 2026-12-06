@@ -1,26 +1,22 @@
+{ inputs, ... }:
 {
   flake.modules.homeManager.opencode =
     {
       config,
+      options,
+      lib,
       ...
     }:
+    let
+      # Stylix's opencode target writes its theme to themes/stylix.json and
+      # selects it through programs.opencode.tui, but OpenCode 2 reads
+      # settings only from cli.json (programs.opencode.cli); it still loads
+      # themes/*.json.
+      stylixTheme = options ? stylix && config.stylix.targets.opencode.enable;
+      stylixTarget = builtins.readFile "${inputs.stylix}/modules/opencode/hm.nix";
+    in
     {
-      persistence.directories = [
-        ".local/share/opencode"
-        {
-          directory = ".local/share/opencode-goal-plugin";
-          mode = "0700";
-        }
-        ".local/share/btw-opencode"
-        {
-          directory = ".opencode-goal-plugin";
-          mode = "0700";
-        }
-      ];
-      # Other Interesting Plugins
-      # - opencode-background-agents (seems a bit overkill)
-      # - open-ralph-wiggum
-      # - opencode-dynamic-context-pruning (useful with token-based plan)
+      persistence.directories = [ ".local/share/opencode" ];
       programs.opencode = {
         enable = true;
         enableMcpIntegration = true;
@@ -32,8 +28,16 @@
             notifications = true;
             sound = false;
           };
-        };
+        }
+        // lib.optionalAttrs stylixTheme { theme.name = "stylix"; };
+        tui = lib.mkIf stylixTheme (lib.mkForce { });
       };
+
+      warnings = lib.optional (stylixTheme && !lib.hasInfix "tui = " stylixTarget) ''
+        opencode.nix: Stylix's opencode target no longer sets programs.opencode.tui.
+        If it now selects its theme through programs.opencode.cli, remove
+        stylixTheme, stylixTarget, cli.theme.name, the tui override and this warning.
+      '';
 
       skills.destinations.opencode = ".config/opencode/skills";
     };

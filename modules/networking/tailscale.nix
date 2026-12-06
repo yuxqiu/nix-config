@@ -28,14 +28,6 @@
               }
             '';
           };
-          advertised = lib.mkOption {
-            type = lib.types.nullOr lib.types.bool;
-            default = null;
-            description = ''
-              Whether the service should accept new connections.
-              Defaults to null when not specified.
-            '';
-          };
         };
       };
 
@@ -43,69 +35,31 @@
         let
           mkCmd =
             name: serviceCfg:
-            let
-              endpointCmds = lib.mapAttrsToList (
-                listener: target:
-                let
-                  match = builtins.match "(https|http|tcp):([0-9]+)" listener;
-                  parts =
-                    if match == null then
-                      throw "tailscale serve: endpoint key `${listener}` of `${name}` must be `<https|http|tcp>:<port>`"
-                    else
-                      match;
-                  proto = builtins.elemAt parts 0;
-                  port = builtins.elemAt parts 1;
-                in
-                "tailscale serve --bg --${proto} ${port} ${target}"
-              ) serviceCfg.endpoints;
-              advertiseCmd =
-                if serviceCfg.advertised == true then
-                  "tailscale serve advertise svc:${name}"
-                else if serviceCfg.advertised == false then
-                  "tailscale serve drain svc:${name}"
-                else
-                  "";
-            in
-            lib.concatStringsSep "\n" (endpointCmds ++ lib.optional (advertiseCmd != "") advertiseCmd);
+            lib.concatMapAttrsStringSep "\n" (
+              listener: target:
+              let
+                match = builtins.match "(https|http|tcp):([0-9]+)" listener;
+                parts =
+                  if match == null then
+                    throw "tailscale serve: endpoint key `${listener}` of `${name}` must be `<https|http|tcp>:<port>`"
+                  else
+                    match;
+                proto = builtins.elemAt parts 0;
+                port = builtins.elemAt parts 1;
+              in
+              "tailscale serve --bg --${proto} ${port} ${target}"
+            ) serviceCfg.endpoints;
         in
         lib.concatStringsSep "\n" (lib.mapAttrsToList mkCmd cfg.services);
 
-      tailscaleServeScript = pkgs.writeShellApplication {
-        name = "tailscale-serve";
-        runtimeInputs = [
-          pkgs.tailscale
-          pkgs.jq
-        ];
-        text = ''
-          getState() {
-            tailscale status --json --peers=false | jq -r '.BackendState'
-          }
-
-          lastState=""
-          while state="$(getState)"; do
-            if [[ "$state" != "$lastState" ]]; then
-              case "$state" in
-                Running)
-                  echo "Tailscale is running, configuring serve"
-                  ${serveCommands}
-                  exit 0
-                  ;;
-                NeedsLogin|NeedsMachineAuth|Stopped)
-                  echo "Tailscale not ready, waiting for state = Running"
-                  ;;
-                *)
-                  echo "Waiting for Tailscale State = Running or systemd timeout"
-                  ;;
-              esac
-              echo "State = $state"
-            fi
-            lastState="$state"
-            sleep .5
-          done
-        '';
-      };
-
-      hasServices = cfg.services != { };
+      # `tailscale serve` keys its config by listener alone, not by service
+      # name, so a listener given in two services ends with the later one.
+      listenerServices = lib.zipAttrs (
+        lib.mapAttrsToList (
+          name: serviceCfg: lib.mapAttrs (_listener: _target: name) serviceCfg.endpoints
+        ) cfg.services
+      );
+      sharedListeners = lib.filterAttrs (_listener: names: lib.length names > 1) listenerServices;
     in
     {
       # NOTE: upstream only configures Tailscale Services (svc:, `serve set-config`),
@@ -122,11 +76,7 @@
           description = ''
             Services to configure for Tailscale Serve.
 
-            Each attribute name should be the service name (without the `svc:` prefix).
-            The `svc:` prefix will be added automatically when advertising.
-
-            Mirrors the structure of the upstream services.tailscale.serve.services
-            option for easy future migration when the upstream supports all protocols.
+            Each attribute name is the service's name.
           '';
           example = lib.literalExpression ''
             {
@@ -134,7 +84,6 @@
                 endpoints = {
                   "https:4433" = "http://127.0.0.1:4433";
                 };
-                advertised = true;
               };
             }
           '';
@@ -142,6 +91,18 @@
       };
 
       config = {
+        assertions = [
+          {
+            assertion = sharedListeners == { };
+            message = "services.tailscale.serve: each listener may appear in one service only; shared: ${
+              lib.concatStringsSep ", " (
+                lib.mapAttrsToList (
+                  listener: names: "${listener} (${lib.concatStringsSep ", " names})"
+                ) sharedListeners
+              )
+            }";
+          }
+        ];
         persistence.directories = [
           # tailscaled.service's StateDirectoryMode= sets the mode at every
           # start.
@@ -154,7 +115,6 @@
           enable = true;
           authKeyFile = config.sops.secrets."tailscale_key".path;
           disableUpstreamLogging = true;
-          extraUpFlags = [ "--ssh" ];
         };
         sops.secrets."tailscale_key" = {
           mode = "0400";
@@ -162,28 +122,49 @@
           restartUnits = [ "tailscaled.service" ];
         };
 
-        services.tailscale.serve.enable = true;
-
-        systemd.services.tailscale-serve = lib.mkIf (cfg.enable && hasServices) {
+        # tailscaled-autoconnect (the upstream module's, there because
+        # authKeyFile is set) is Type=notify and reports ready once the node
+        # is Running, so ordering after it replaces polling tailscaled here.
+        # Its start gives up after systemd's DefaultTimeoutStartSec (90 s),
+        # e.g. on an offline boot. Wants=, not Requires=: with Requires= a
+        # failed autoconnect leaves this unit unstarted rather than failed
+        # (systemd.unit(5)), and Restart= acts only on a failed run
+        # (systemd.service(5)). With Wants= the script's state check fails
+        # instead, and each restart queues a start job that pulls
+        # autoconnect in again, so serve is set up once the tailnet is up.
+        systemd.services.tailscale-serve = lib.mkIf cfg.enable {
           description = "Tailscale serve proxy service";
-          wantedBy = [ "network-online.target" ];
-          after = [
-            "network-online.target"
-            "tailscaled.service"
-          ];
-          wants = [
-            "network-online.target"
-            "tailscaled.service"
-          ];
+          # Started with autoconnect, not by multi-user.target: a target is
+          # ordered after the units it wants (systemd.target(5)), so boot
+          # would wait for this oneshot, up to autoconnect's 90 s offline.
+          wantedBy = [ "tailscaled-autoconnect.service" ];
+          after = [ "tailscaled-autoconnect.service" ];
+          wants = [ "tailscaled-autoconnect.service" ];
           partOf = [ "tailscaled.service" ];
+          # Retry for as long as it takes to come online.
+          startLimitIntervalSec = 0;
+          path = [
+            config.services.tailscale.package
+            pkgs.jq
+          ];
           enableStrictShellChecks = true;
           serviceConfig = {
+            Type = "oneshot";
             RemainAfterExit = true;
             Restart = "on-failure";
-            RestartSec = "2s";
-            ExecStop = "${lib.getExe pkgs.tailscale} serve reset";
+            # The owner's choice of how soon after the tailnet comes up
+            # served sites are reachable; no upstream value.
+            RestartSec = "30s";
+            ExecStop = "${lib.getExe config.services.tailscale.package} serve reset";
           };
-          script = "${tailscaleServeScript}/bin/tailscale-serve";
+          script = ''
+            state="$(tailscale status --json --peers=false | jq -r .BackendState)"
+            if [ "$state" != Running ]; then
+              echo "tailscale-serve: Tailscale is $state, not Running" >&2
+              exit 1
+            fi
+            ${serveCommands}
+          '';
         };
       };
     };
