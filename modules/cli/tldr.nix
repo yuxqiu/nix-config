@@ -5,8 +5,8 @@
       tldr-pages = pkgs.fetchFromGitHub {
         owner = "tldr-pages";
         repo = "tldr";
-        rev = "6dd434aa793b8d42b7aac0ac0b37aef0ebc122a1"; # follow:branch main
-        hash = "sha256-rK65Ce87Fb4ouzV9xp2POsf1ofxq0Fs7MK7fZKfq5zA=";
+        rev = "ce10076946b5d249f888dda58d9a5f99412b6caa"; # follow:branch main
+        hash = "sha256-PyeuZd/KWHv4sTdAbmn99e8MpHoWlQHmqZKxw9EXPQo=";
       };
 
       # tealdeer reads pages from <cache_dir>/tldr-pages/pages.<lang>/

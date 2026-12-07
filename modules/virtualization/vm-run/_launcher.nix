@@ -48,12 +48,21 @@
 #
 # The runners take their per-run values from the environment (the guest's
 # `microvm.extraArgsScript`, set up by the vm-run Home Manager module):
-# VM_RUN_DIR (holds key.pub and work), VM_RUN_CID, VM_RUN_SEED and, when not
+# VM_RUN_DIR (holds key.pub and work), VM_RUN_CID, VM_RUN_SEED,
+# VM_RUN_STORAGE (the storage directory, empty without one) and, when not
 # empty, VM_RUN_CPU (empty on aarch64), VM_RUN_CPUS and VM_RUN_MEM.
 #
 # A template may have seed programs (the guest's `vm-run.seeds`): vm-run runs
 # each on the host before boot with the run's seed directory, empty at the
 # start, which the guest copies into its user's home.
+#
+# A template may name a storage directory (the guest's `vm-run.storage`):
+# $XDG_DATA_HOME/vm-run/storage/<name>, created on first use, kept across runs
+# and passed to the runner as VM_RUN_STORAGE. Delete it to reset what the
+# template keeps.
+#
+# After boot, vm-run lists the guest's failed units and, for a template with
+# storage, refuses the session unless the storage view is mounted.
 {
   lib,
   writeShellApplication,
@@ -72,7 +81,8 @@
   # The values the launcher and every guest share (vm-run.nix's `guest`).
   guest,
   # Template name -> { runner (the program that starts the VM: its
-  # share servers, then microvm.nix's runner); seeds (a list of programs) }.
+  # share servers, then microvm.nix's runner); seeds (a list of programs);
+  # storage (a directory name, or null) }.
   templates,
 }:
 let
@@ -178,7 +188,16 @@ writeShellApplication {
         )}
       esac
     }
+    # Template name -> storage directory name, for templates that have one.
+    declare -A storages=(
+      ${lib.concatStrings (
+        lib.mapAttrsToList (
+          name: t: lib.optionalString (t.storage != null) "[${lib.escapeShellArg name}]=${t.storage}\n"
+        ) templates
+      )}
+    )
     state_root="''${XDG_CACHE_HOME:-$HOME/.cache}/vm-run"
+    storage_root="''${XDG_DATA_HOME:-$HOME/.local/share}/vm-run/storage"
     ssh_proxy=${systemd}/lib/systemd/systemd-ssh-proxy
 
     die() { echo "vm-run: $*" >&2; exit 1; }
@@ -382,9 +401,19 @@ writeShellApplication {
       mkdir -m 0700 "$seed"
       run_seeds "$template" "$seed"
 
+      # virtiofsd refuses a missing directory, so the storage is created
+      # before the runner starts it.
+      local storage=""
+      if [ -n "''${storages[$template]:-}" ]; then
+        storage="$storage_root/''${storages[$template]}"
+        # -p: another run may create it at the same moment. Private, like
+        # the logins it holds.
+        (umask 077 && mkdir -p "$storage")
+      fi
+
       # setsid: pasta leads a new process group, so killing the group stops
       # pasta, QEMU and the holder together.
-      VM_RUN_DIR=$dir VM_RUN_CID=$cid VM_RUN_SEED=$seed \
+      VM_RUN_DIR=$dir VM_RUN_CID=$cid VM_RUN_SEED=$seed VM_RUN_STORAGE=$storage \
         VM_RUN_CPU=$cpu VM_RUN_CPUS=$cpus VM_RUN_MEM=$mem \
         setsid pasta --config-net --quiet --no-map-gw \
           -t none -u none -T none -U none \
@@ -413,6 +442,23 @@ writeShellApplication {
         sleep 0.5
       done
       echo "vm-run: $id up" >&2
+      # Templates report problems through units that fail at boot, so those
+      # are listed here rather than left in the guest's journal.
+      local failed
+      failed=$(guest_ssh "$dir" 'systemctl --failed --no-legend --plain' </dev/null) ||
+        die "could not list the guest's failed units"
+      if [ -n "$failed" ]; then
+        printf 'vm-run: failed in the guest (see journalctl -u <unit> there):\n%s\n' "$failed" >&2
+      fi
+      # Without its storage view the guest keeps its paths on its own
+      # tmpfs, and nothing from the session would be kept.
+      if [ -n "$storage" ]; then
+        local view
+        view=$(guest_ssh "$dir" 'if mountpoint -q ${guest.storageView}; then echo mounted; fi' </dev/null) ||
+          die "could not check the guest's storage view"
+        [ "$view" = mounted ] ||
+          die "the storage view ${guest.storageView} is not mounted in the guest, so nothing would be kept; see the failed units above"
+      fi
 
       local status=0
       guest_ssh "$dir" "$(remote_command "$dir" "$@")" || status=$?

@@ -135,6 +135,66 @@ untrusted input an app parses, and whether the app has its own sandbox.
   sandbox, container, or VM, chosen for how hostile the code may be. Code run
   in a normal shell gets everything the user can reach, including the assets.
 
+### Throwaway VMs (vm-run)
+
+`vm-run` starts a microVM from a template for untrusted code, mainly coding
+agents and the commands they run. Each VM is discarded when its session ends.
+
+**Goals:**
+
+- **Little reach into the host.** QEMU and its file servers run as the
+  calling user, without root, inside their own namespaces. A guest gets only:
+  - the directories mapped into it for the run, read-write or read-only;
+  - the template's storage, if it has one (below);
+  - with the `forge` template, the host's Nix store, read-only, and a copy of
+    its store database.
+
+  The network reaches the internet but not the host's own services, the LAN
+  the host is on when the VM starts, or the tailnet.
+- **Less fingerprinting and telemetry from agent tools.** The agents'
+  telemetry settings are the same as on the host (Claude Code's telemetry
+  and error reporting are off, and so are Codex's analytics). Every guest
+  has the same user, uid, network address and CPU model (by host vendor), so
+  guests look alike. In the VMs, agents have their own logins and install
+  IDs, made in the VM and separate from the host's.
+
+**Template storage:** the `agent` and `forge` templates share one storage
+directory on the host. It keeps the agents' logins, install IDs, history and
+the settings they write across runs. Files from the owner's configuration are
+laid over it, read-only, inside each VM and are not written to it, except
+Codex's `config.toml`, which Home Manager writes as a merged file at boot. The
+other templates keep nothing.
+
+**Not a goal:**
+
+- **Unlinkable runs.** The kept install IDs and logins let a provider link
+  every agent run with every other one. Signing in with the owner's account
+  links the VMs to the owner anyway.
+
+**Accepted risks:**
+
+- **A hijacked agent can read and change the template storage.**
+  - **Read:** it can read the VM logins and send them out over the internet.
+  - **Change:** it can plant state that later runs act on, such as MCP
+    servers, hooks or plugins. Those later runs may include `forge` runs on
+    this flake.
+  - **What contains it:** the damage stays inside VMs. When an agent may have
+    been hijacked, the owner deletes the storage directory and logs in again.
+- **Writes to mapped directories reach the host.** Git hooks, `.envrc` and
+  build scripts written there run on the host once the owner uses that
+  directory on the host. Map a directory read-only unless the agent must
+  write to it, and review what it wrote before running it on the host.
+- **Anything a guest can read can be sent out.** This includes mapped
+  directories, the storage and, in `forge`, the host's store. The store is
+  readable by every user on the host anyway.
+- **The network rules are fixed when the VM starts.** A LAN that the host
+  joins later is blocked only where a fixed non-public address range covers
+  it. Its public IPv6 prefix stays reachable.
+- **An escape from the guest lands in the user's session or the kernel.** An
+  exploit in QEMU or virtiofsd runs as the calling user (limited by its
+  namespaces) and reaches what that user can reach. An exploit in KVM runs
+  in the host kernel and controls the host.
+
 ## Server (dracaena)
 
 ### Exposure

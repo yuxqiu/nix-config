@@ -16,9 +16,9 @@
     let
       cfg = config.programs.vm-run;
 
-      # Values the launcher and every guest share. They are the same in
-      # every guest and on every run, so the guests all look alike to the
-      # programs inside them.
+      # Values the launcher and every guest both need. They are fixed, the
+      # same in every guest and on every run, which also makes the guests
+      # look alike to the programs inside them (user, uid, DNS address).
       guest = {
         # Where the guest mounts the run's `work` directory.
         workMount = "/work";
@@ -30,6 +30,9 @@
         # An address no network uses (inside 169.254.0.0/16, link-local); pasta
         # answers DNS on it, and it is the guest's only nameserver.
         dns = "169.254.1.1";
+        # Where a guest with storage sees it (_storage.nix); the launcher
+        # checks it is mounted before a session starts.
+        storageView = "/var/lib/vm-run-storage";
       };
       # Where the run's seed directory (vm-run.seeds) is mounted in the guest.
       seedMount = "/run/vm-run-seed";
@@ -48,7 +51,7 @@
         ) guestConfig.vm-run.shares;
 
       # Every guest: the per-run plumbing vm-run relies on, and nothing from
-      # the host unless a template adds it (a share, a seed).
+      # the host unless a template adds it (a share, a seed, storage).
       guestBase =
         {
           config,
@@ -61,7 +64,10 @@
           microvmShare = options.microvm.shares.type.nestedTypes.elemType;
         in
         {
-          imports = [ inputs.microvm.nixosModules.microvm ];
+          imports = [
+            inputs.microvm.nixosModules.microvm
+            (import ./_storage.nix { inherit inputs guest; })
+          ];
 
           options.vm-run = {
             user = lib.mkOption {
@@ -101,7 +107,7 @@
                 Host directories the guest gets over virtiofs, each served by
                 its own virtiofsd and mounted in the guest. `source` is read
                 by the shell that starts QEMU, so it may name vm-run's per-run
-                variables ($VM_RUN_DIR, $VM_RUN_SEED).
+                variables ($VM_RUN_DIR, $VM_RUN_SEED, $VM_RUN_STORAGE).
               '';
             };
           };
@@ -112,8 +118,8 @@
             # Stylix's overlays), so most of its packages are the ones
             # already built or cached for the host.
             nixpkgs.pkgs = pkgs;
-            # Nothing in the guest outlives a run, so no state migration ever
-            # depends on this.
+            # Only the user's kept paths (vm-run.storage) outlive a run, and
+            # no NixOS state migration touches them.
             system.stateVersion = lib.trivial.release;
 
             # On every change to its mount table, systemd re-reads the whole
@@ -201,8 +207,9 @@
               ) shares
             );
 
-            # Copied rather than used in place, so programs can rewrite them
-            # (token refreshes) without touching the host's copies.
+            # Copied rather than used in place: the seed share is read-only, and
+            # the guest changes or moves what it gets (forge moves the store
+            # database into place).
             systemd.services.vm-run-seed = lib.mkIf (config.vm-run.seeds != [ ]) {
               wantedBy = [ "multi-user.target" ];
               before = [ "sshd.service" ];
@@ -292,7 +299,7 @@
         };
 
       # What the launcher needs from a template: the program that starts its
-      # VM, and its seed programs.
+      # VM, its seed programs and its storage name.
       launcherTemplate =
         name: template:
         let
@@ -333,7 +340,7 @@
             ${lib.concatMapStrings startVirtiofsd (virtiofsShares guestConfig)}
             exec ${guestConfig.microvm.declaredRunner}/bin/microvm-run
           '';
-          inherit (guestConfig.vm-run) seeds;
+          inherit (guestConfig.vm-run) seeds storage;
         };
     in
     {
@@ -347,8 +354,8 @@
       config = {
         # .cache/vm-run is not kept for its contents (each run deletes its
         # own directory) but so that runs' disk images live on disk rather
-        # than in the tmpfs home. .local/share/vm-run holds state templates
-        # keep across runs (the agent template's install ids).
+        # than in the tmpfs home. .local/share/vm-run holds the templates'
+        # storage directories (vm-run.storage).
         persistence.directories = [
           ".cache/vm-run"
           ".local/share/vm-run"
