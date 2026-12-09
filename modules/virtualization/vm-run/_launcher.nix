@@ -10,6 +10,11 @@
 #   vm-run stop <id>                      kill a VM (e.g. one left by a killed vm-run)
 #   vm-run templates                      template names
 #
+# Shell completion: `vm-run __complete WORD...` prints the candidates for the
+# last WORD, and the zsh and bash scripts next to this file (completion.zsh,
+# completion.bash) only hand them to the shell, so the rules of what goes
+# where live here, beside the argument parsing they follow.
+#
 # Everything runs as the calling user. QEMU needs only /dev/kvm and
 # /dev/vhost-vsock, which systemd's udev rules make world-accessible. The host
 # reaches the guest's sshd over vsock (systemd-ssh-proxy), which is not tied
@@ -156,7 +161,7 @@ let
       -- "$runner"
   '';
 in
-writeShellApplication {
+(writeShellApplication {
   name = "vm-run";
   runtimeInputs = [
     coreutils
@@ -546,6 +551,75 @@ writeShellApplication {
       remove_instance_dir "$dir"
     }
 
+    # VM ids with their state, all of them or (with $1 = running) only the
+    # running ones.
+    complete_ids() {
+      local dir state
+      for dir in "$state_root"/*/; do
+        [ -d "$dir" ] || continue
+        dir=''${dir%/}
+        state=running
+        instance_alive "$dir" || state=stopped
+        if [ "$1" = all ] || [ "$state" = running ]; then
+          printf '%s\t%s\n' "$(basename "$dir")" "$state"
+        fi
+      done
+    }
+
+    # `vm-run __complete WORD...`: WORD... are the words after `vm-run`, the
+    # last one being typed (possibly empty). Prints one candidate per line as
+    # value TAB description, or the single line @dirs where a directory goes,
+    # or nothing where the word is free (a command, a NAME, a number).
+    cmd_complete() {
+      [ "$#" -ge 1 ] || return 0
+      local -a w=("$@")
+      local i=$(( $# - 1 ))
+      if [ "$i" -eq 0 ]; then
+        printf '%s\t%s\n' \
+          ls "VMs and their mapped directories" \
+          attach "another session in a running VM" \
+          mount "map a directory into a running VM" \
+          umount "unmap a directory" \
+          stop "kill a VM" \
+          templates "template names"
+        printf '%s\n' "''${!runners[@]}" | sort | awk '{ print $0 "\tstart a VM from this template" }'
+        return 0
+      fi
+      case ''${w[0]} in
+        attach)
+          if [ "$i" -eq 1 ]; then complete_ids running; fi ;;
+        stop)
+          if [ "$i" -eq 1 ]; then complete_ids all; fi ;;
+        mount)
+          local first=1
+          if [ "''${w[1]}" = --ro ]; then first=2; fi
+          if [ "$i" -eq 1 ]; then printf '%s\t%s\n' --ro "map read-only"; fi
+          if [ "$i" -eq "$first" ]; then complete_ids running
+          elif [ "$i" -eq $(( first + 1 )) ]; then echo @dirs
+          fi ;;
+        umount)
+          if [ "$i" -eq 1 ]; then complete_ids running
+          elif [ "$i" -eq 2 ] && [[ ''${w[1]} =~ ^[A-Za-z0-9._-]+$ ]] && [ -f "$state_root/''${w[1]}/mounts" ]; then
+            awk -F'\t' '{ print $1 "\t" $3 }' "$state_root/''${w[1]}/mounts"
+          fi ;;
+        *)
+          [ -n "''${runners[''${w[0]}]:-}" ] || return 0
+          local j
+          for (( j = 1; j < i; j++ )); do
+            if [ "''${w[j]}" = -- ]; then return 0; fi
+          done
+          case ''${w[i-1]} in
+            -p) echo @dirs ;;
+            --cpus|--mem) ;;
+            *) printf '%s\t%s\n' \
+                 -p "map a directory (DIR or DIR:ro)" \
+                 --cpus "number of vCPUs" \
+                 --mem "memory, e.g. 8G" \
+                 -- "the command to run" ;;
+          esac ;;
+      esac
+    }
+
     [ "$#" -ge 1 ] || usage
     case $1 in
       -h|--help) usage 0 ;;
@@ -555,7 +629,15 @@ writeShellApplication {
       umount) shift; cmd_umount "$@" ;;
       stop) shift; cmd_stop "$@" ;;
       templates) printf '%s\n' "''${!runners[@]}" | sort ;;
+      __complete) shift; cmd_complete "$@" ;;
       *) cmd_run "$@" ;;
     esac
   '';
-}
+}).overrideAttrs
+  (old: {
+    # The completion scripts hand `vm-run __complete`'s candidates to the shell.
+    buildCommand = old.buildCommand + ''
+      install -Dm444 ${./completion.zsh} "$out/share/zsh/site-functions/_vm-run"
+      install -Dm444 ${./completion.bash} "$out/share/bash-completion/completions/vm-run"
+    '';
+  })

@@ -12,16 +12,16 @@
 
 buildNpmPackage rec {
   pname = "folio";
-  version = "1.16.1";
+  version = "1.17.0";
 
   src = fetchFromGitHub {
     owner = "Forward-Future";
     repo = "folio";
     rev = "v${version}";
-    hash = "sha256-/i5fJrrPAg4q4ijzin7xh1R8xhgGvcNxqkgSwhdU11k=";
+    hash = "sha256-N29FkM1cLOz7HoLiM5kVRzP8iIWoAAYKyyLwf5bCv+Y=";
   };
 
-  npmDepsHash = "sha256-QJcI7M0I1yS62jCnDcPj1XEj9++5W1qL6leQA+knJBI=";
+  npmDepsHash = "sha256-9SXDNtF0/7HFK+Jb0hn22XUboJbq1CYVAHifAkOOsIw=";
 
   # nixpkgs' electron is used instead of the npm package's downloaded binary.
   env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
@@ -48,12 +48,13 @@ buildNpmPackage rec {
     # setSpellCheckerEnabled(false). An empty language list, set as each
     # session is created, stops it (traced with strace under xvfb: no
     # connections from the default session or extra partitions). Folio loses
-    # spelling suggestions in its text fields.
+    # spelling suggestions in its text fields. The hook goes in at top level,
+    # before the first window or partition exists.
     substituteInPlace electron/main.cjs \
       --replace-fail \
-        'const { autoUpdater } = require("electron-updater");' \
-        'const { autoUpdater } = require("electron-updater");
-    app.on("session-created", (s) => s.setSpellCheckerLanguages([]));'
+        'const DIST = path.join(__dirname, "..", "dist");' \
+        'app.on("session-created", (s) => s.setSpellCheckerLanguages([]));
+    const DIST = path.join(__dirname, "..", "dist");'
   '';
 
   # The build (`npm run build`) type-checks and bundles the renderer into
