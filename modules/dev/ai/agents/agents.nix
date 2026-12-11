@@ -19,6 +19,7 @@
     claude
     codex
     devin
+    freebuff
     opencode
   ];
 }

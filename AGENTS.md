@@ -2,15 +2,9 @@
 
 This repo's root is the flake root. Always work from here.
 
-Available hosts (under `profiles/hosts/`):
-```
-ls profiles/hosts/
-```
-If the user does not specify a host, ask which one they want to change.
+Hosts are the directories under `profiles/hosts/` (`ls profiles/hosts/`), each declared under `configurations.nixos` in its `default.nix`. If the user does not specify a host, ask which one they want to change.
 
 **Build check** (fast, no side effects):
-
-Hosts are declared under `configurations.nixos` in `profiles/hosts/<host>/default.nix`:
 
 ```
 nix build .#nixosConfigurations.<host>.config.system.build.toplevel --no-link --print-out-paths 2>/dev/null
@@ -21,7 +15,7 @@ Build-check only hosts whose architecture matches this machine (`nix eval --raw 
 **Key conventions**:
 - Module files go under `modules/` and are auto-discovered by `import-tree`.
 - `globals/` holds flake-wide facts (`identity`, `tailnet`): each file declares a top-level option on `generic.base` and sets it, so every config reads `config.identity` / `config.tailnet` without importing anything. Keep it to facts about the owner and the machines.
-- Each file declares `flake.modules.homeManager.<name>` (or `systemManager`, `generic`).
+- Each file declares `flake.modules.<class>.<name>` (`nixos`, `homeManager`, `generic`).
 - Host config at `profiles/hosts/<host>/default.nix` lists which modules to include; the other files in that directory add to `flake.modules.nixos.<host>` / `flake.modules.homeManager.<host>`, one file per module or service they configure (e.g. `backup.nix`, `xremap.nix`).
 - A module's kept state (`persistence.directories` / `persistence.files`) comes first in its config, right after `imports`, so what survives a reboot is visible at a glance. Exception: a host's `persistence.nix` sets up the storage itself (its mount, `persistence.storage`, the key path) and lists host-only kept paths after that.
 - Including a module turns it on: modules have no `enable` switch (exception: a module replacing an upstream one keeps its option shape, e.g. `services.tailscale.serve`).
@@ -31,10 +25,13 @@ Build-check only hosts whose architecture matches this machine (`nix eval --raw 
 - `packages/<name>.nix` (`callPackage` style) holds software with an upstream source (a program or library fetched from a release or tracked branch, so `nix-update-git` can update it) and anything used by more than one module, host, test or dev shell. Everything else stays in the module that uses it: scripts and wrappers written for that module, and fetched data it reads as config (resolver lists, `user.js`, CSS themes, doc pages, skill files). `flake/packages.nix` builds each package once as flake package `<name>`, in one scope so a package can take another as an argument; modules use `inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.<name>`.
 - Something placed somewhere shared (a `lib.*` value, a shared file or directory, a base module) must make sense for everything at that level. If only one consumer uses it, it lives with that consumer.
 - Per-language and per-feature config stays in its own file even when several files repeat the same small block. Don't merge it into a shared file: the behaviour should come and go with its module.
-- `modules/dev/languages/<lang>.nix` declares the language (`dev.languages.<lang>.packages`) and any options only that language has (e.g. `dev.latex.engine`). Editor files (`editors/<editor>/lang/<lang>.nix`) react to `config.dev.languages ? <lang>` and read those options; they don't declare options.
+- `modules/dev/languages/<lang>.nix` declares the language (`dev.languages.<lang>.packages`) and any options only that language has (e.g. `dev.latex.engine`). Editor files (`editors/<editor>/lang/<lang>.nix`; nvim: `editors/nvim/extensions/lang/<lang>.nix`) react to `config.dev.languages ? <lang>` and read those options; they don't declare options.
 - Remove settings that only restate an upstream default, except privacy- or security-relevant ones (closed firewall ports, agent forwarding off, telemetry or location services off). Keep those written out with a comment, so they stay visible and survive a default change. Use a plain value, so a module that sets the opposite fails evaluation; use `lib.mkForce` only when an upstream module sets the opposite at normal priority, and cite it (e.g. `hardware.steam-hardware.enable` in `modules/gaming/steam.nix`). A module may exist only for such pins (e.g. `modules/networking/firewall.nix`, `modules/services/geoclue.nix`).
+- Software added here makes no network requests on its own: telemetry, analytics, crash reports, update checks, downloads. Cut them at the source: a setting or environment variable, else a patch that fails the build when its target changes (e.g. `modules/dev/ai/agents/freebuff.nix`). Record what still gets through in `docs/DECISIONS.md`. Requests the user starts stay. Check by running the program (strace, or `unshare -rn` to see what it tries without a network), not from its README or a grep alone.
+- Grant each program and service only the access it needs and no standing credentials. Name every risk accepted in a comment where it is granted, and in `docs/THREAT_MODEL.md` when it changes what the threat model says.
+- Keep only state that would be genuinely lost and missed: data, logins that would otherwise be redone each boot, device pairings, content the owner created, large downloads (`docs/DECISIONS.md`, kept-state rule). Caches and anything the config regenerates are not kept.
 - `pkgs` is available inside the inner `flake.modules.*` function, not the outer one — the outer function receives `{ inputs, ... }`.
-- Prefer `fetchFromGitHub` over flake inputs for non-Nix repos (no `flake.nix`). Prefer stable release tags when available, using the package's `version` in the fetch (e.g. `rev = "v${version}";` inside `mkDerivation rec { ... }`, as in `packages/codeburn.nix`) so `nix-update-git` updates the version and source hash together. Check new fetches with `nix-update-git --check <file>`.
+- Prefer `fetchFromGitHub` over flake inputs for non-Nix repos (no `flake.nix`). Prefer stable release tags when available, using the package's `version` in the fetch (e.g. `rev = "v${version}";` inside the derivation's `rec { ... }`, as in `packages/codeburn.nix`) so `nix-update-git` updates the version and source hash together. Check new fetches with `nix-update-git --check <file>`.
 - Use branch tracking only when stable releases are unavailable or explicitly requested. In that case, use a standalone `let` fetch with a pinned `rev`, `hash`, and `# follow:branch <branch>`, then `inherit src;` in the derivation (e.g. `packages/unicode-highlight-nvim.nix`). The current updater's derivation rule ignores branch-follow directives on inline `src` fetches.
 - After editing nix files, if there are newly added files, `git add` them before building — the flake evaluates the git-tracked tree.
 - Guard every temporary change with an eval-time `warnings` entry that fires once the reason for it goes away. This covers version pins (a package taken from an older nixpkgs through the `mv` module argument, `mv.versions.<pkg>`), workarounds and vendored copies to revert (e.g. the desktop-entry check in `modules/desktop/wayscriber.nix`), and features held back until upstream supports them. Prefix the message with the file name and say what to change or remove, including the warning itself.
