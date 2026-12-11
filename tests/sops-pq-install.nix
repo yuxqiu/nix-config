@@ -20,7 +20,7 @@ let
     hostFacts
     fakeNix
     ;
-  os-bootstrap = pkgs.callPackage ../packages/os-bootstrap.nix { inherit sops-tools; };
+  os-bootstrap = pkgs.callPackage ../packages/os/os-bootstrap.nix { inherit sops-tools; };
 
   # Installed by nixos-anywhere onto the target's second disk, then booted
   # from that disk alone.

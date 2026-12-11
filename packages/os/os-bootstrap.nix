@@ -44,7 +44,7 @@ writeShellApplication {
     util-linux
     yq-go
   ];
-  text = builtins.readFile ./os-host-lib.sh + ''
+  text = builtins.readFile ./_lib/host.sh + ''
     if [ $# -ne 1 ] || [[ "$1" == -* ]]; then
       echo "Usage: os-bootstrap <host>" >&2
       exit 1

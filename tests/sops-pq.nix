@@ -62,7 +62,7 @@ let
     esac
   '';
 
-  os-install = pkgs.callPackage ../packages/os-install.nix {
+  os-install = pkgs.callPackage ../packages/os/os-install.nix {
     nixos-anywhere = fakeNixosAnywhere;
     # The fake ssh, with the real ssh-keygen.
     openssh = pkgs.symlinkJoin {

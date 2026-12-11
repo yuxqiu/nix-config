@@ -93,7 +93,7 @@
 let
   inherit (guest) workMount;
 
-  nonPublic = import ../../../packages/lib/non-public-addresses.nix;
+  nonPublic = import ../../../lib/non-public-addresses.nix;
 
   # 198.18.0.0/15 is IANA's benchmarking range, not a LAN. Xray's FakeDNS on
   # cedrus (proxy specialisation) answers every lookup with an address from

@@ -42,7 +42,7 @@
   yq-go,
 }:
 let
-  nonPublic = import ./lib/non-public-addresses.nix;
+  nonPublic = import ../../lib/non-public-addresses.nix;
   nonPublicRanges = lib.concatStringsSep " " (nonPublic.ipv4 ++ nonPublic.ipv6);
 in
 writeShellApplication {
@@ -64,7 +64,7 @@ writeShellApplication {
     sops-tools
     yq-go
   ];
-  text = builtins.readFile ./os-host-lib.sh + ''
+  text = builtins.readFile ./_lib/host.sh + ''
     if [ $# -lt 2 ] || [[ "$1" == -* ]] || [[ "$2" == -* ]]; then
       echo "Usage: os-install <host> <[user@]address> [--keep-state] [nixos-anywhere flags...]" >&2
       echo "Example: os-install dracaena root@<ip>" >&2
@@ -93,7 +93,7 @@ writeShellApplication {
     # machine's own network: no VPN, nothing reached through a jump host. So
     # the target has to be a public address of the machine itself. Resolve it
     # as ssh would (aliases, HostName), then require every address it
-    # resolves to to be outside packages/lib/non-public-addresses.nix.
+    # resolves to to be outside lib/non-public-addresses.nix.
     # grepcidr exits 1 both for no match and for a pattern it rejects, so
     # anything it prints on stderr is a failure.
     is_public_address() {

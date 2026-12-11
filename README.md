@@ -10,12 +10,13 @@ file is enough to wire it in.
 
 | Path | What it holds |
 | --- | --- |
-| `globals/` | Flake-wide facts every config can read: `identity` (owner's name, email, public keys) and `tailnet` (each host's MagicDNS name, as `config.tailnet.<host>`). |
+| `globals/` | Facts about the owner and their machines, readable by every config: `identity` (owner's name, email, public keys) and `tailnet` (each host's MagicDNS name, as `config.tailnet.<host>`). |
 | `modules/` | Reusable features, grouped by area (`cli/`, `desktop/`, `dev/`, ...). Each file defines `flake.modules.nixos.<name>`, `flake.modules.homeManager.<name>` or `flake.modules.generic.<name>`, and knows nothing about a specific host or person. |
 | `profiles/hosts/<host>/` | One directory per machine. `default.nix` lists the modules the host uses; the other files hold its host-specific settings. |
 | `profiles/users/` | Login accounts, included by the hosts that have them. |
 | `flake/` | The plumbing that turns `configurations.nixos` into flake outputs and checks, and builds `packages/`. Every host gets `generic.base`, its `_hardware-configuration.nix` and its secrets file `secrets/<host>.yaml` from here. |
-| `packages/` | Small personal tools and host-only builds. Each `packages/<name>.nix` is flake package `<name>`; modules use `inputs.self.packages.${system}.<name>`. |
+| `packages/` | Flake packages, one per `<name>.nix`, grouped by family (`os/`, `niri/`, `nvim/`). Modules use `inputs.self.packages.${system}.<name>`. |
+| `lib/` | Plain Nix values shared across `modules/`, `packages/` and `tests/` (e.g. IANA address ranges). |
 | `tests/` | NixOS VM tests (run as flake checks). |
 
 ## Reusing this config
