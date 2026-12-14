@@ -12,16 +12,16 @@
 
 buildNpmPackage rec {
   pname = "folio";
-  version = "1.17.0";
+  version = "1.18.0";
 
   src = fetchFromGitHub {
     owner = "Forward-Future";
     repo = "folio";
     rev = "v${version}";
-    hash = "sha256-N29FkM1cLOz7HoLiM5kVRzP8iIWoAAYKyyLwf5bCv+Y=";
+    hash = "sha256-P6c5kuktWoxx5CWFjmGVv3/vYTE+Z+rzePvDfeVEmH0=";
   };
 
-  npmDepsHash = "sha256-9SXDNtF0/7HFK+Jb0hn22XUboJbq1CYVAHifAkOOsIw=";
+  npmDepsHash = "sha256-yE1m3+TINk3kHzPselzPBGORqbEOlhk+ETeb1FjljHM=";
 
   # nixpkgs' electron is used instead of the npm package's downloaded binary.
   env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";

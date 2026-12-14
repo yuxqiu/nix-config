@@ -5,8 +5,8 @@
       dnscrypt-resolvers = pkgs.fetchFromGitHub {
         owner = "DNSCrypt";
         repo = "dnscrypt-resolvers";
-        rev = "28ecb02403d38033b600d6ffab3ee5eb81dba20c"; # follow:branch master
-        hash = "sha256-gEBGqfzT6Shrn2dkrH6gLVsQ17QhnodhBkpqb9nJ+50=";
+        rev = "e0b73ac18c3fafe980acbfb0fcd0420854913003"; # follow:branch master
+        hash = "sha256-yv6YcCLKKlZQdKEi1sjZ9YpcZaJIFrm9vTQ0hS0mvBQ=";
       };
       # Key the dnscrypt-resolvers lists are signed with (published in that
       # repo's README).
@@ -33,12 +33,17 @@
                 minisign_key = resolversMinisignKey;
               });
 
+          # Every query goes to one of these, chosen by the default load
+          # balancing (`wp2`): of two random servers, the one with the better
+          # measured latency. The direct DoH servers answer faster than the
+          # ODoH servers through their relay, so they take most queries.
+          # Risk accepted: those queries skip the relay, so ControlD and Quad9
+          # see this machine's address with the names it looks up.
           server_names = [
             "odoh-cloudflare"
             "odoh-snowstorm"
-            # Fallbacks when the ODoH servers are unreachable
             "controld-unfiltered"
-            "mullvad-doh"
+            "quad9-doh-ip4-port443-nofilter-pri"
           ];
 
           anonymized_dns = {

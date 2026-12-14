@@ -113,7 +113,7 @@
       inputs.rust-overlay.follows = "rust-overlay";
     };
     lig = {
-      url = "github:KevenGoncalves/lig?ref=v1.4.10";
+      url = "github:KevenGoncalves/lig?ref=v1.4.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     headup = {

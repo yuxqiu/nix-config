@@ -1,31 +1,13 @@
 { inputs, ... }:
 {
   flake.modules.homeManager.lig =
-    {
-      config,
-      lib,
-      pkgs,
-      ...
-    }:
+    { config, ... }:
     let
       c = config.lib.stylix.colors.withHashtag;
-      upstream = inputs.lig.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      upstreamChecksHaveGit = lib.any (p: lib.getName p == "git") (upstream.nativeCheckInputs or [ ]);
     in
     {
       imports = [ inputs.lig.homeModules.default ];
       persistence.directories = [ ".local/state/lig" ];
-
-      warnings = lib.optional upstreamChecksHaveGit ''
-        lig.nix: lig's flake package now has git in nativeCheckInputs.
-        Remove the programs.lig.package override and this warning.
-      '';
-
-      # The engine's `git add` tests run `git`, which upstream's package
-      # leaves out of the build (only its dev shell has it).
-      programs.lig.package = upstream.overrideAttrs (old: {
-        nativeCheckInputs = (old.nativeCheckInputs or [ ]) ++ [ pkgs.git ];
-      });
 
       # Lig's history owns Ctrl+R; an empty command stops fzf binding it
       # (fzf's Ctrl+T and Alt+C stay).
