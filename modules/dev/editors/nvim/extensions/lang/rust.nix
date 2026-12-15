@@ -23,12 +23,9 @@
               vim.system(cmd, { cwd = r.args.cwd, env = r.args.environment, text = true }, function(result)
                 vim.schedule(function()
                   if result.code == 0 then
-                    _G.open_result_split(title, vim.split(result.stdout or "", "\n"))
+                    _G.open_result_split(title, result.stdout or "")
                   else
-                    _G.open_result_split(
-                      title .. " Error",
-                      vim.split(result.stderr or result.stdout or "Command failed", "\n")
-                    )
+                    _G.open_result_split(title .. " Error", result.stderr or result.stdout or "Command failed")
                   end
                 end)
               end)

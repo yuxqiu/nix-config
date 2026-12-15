@@ -17,8 +17,9 @@
       };
       modules.surround = { };
       modules.ai = {
-        # Use uppercase second char for next/last to avoid conflict with
-        # neovim 0.12 builtin incremental selection (an/in).
+        # Uppercase second char for next/last, so the builtin text objects
+        # keep their keys: incremental selection (an/in) and the whole
+        # buffer / current line (al/il), which mini.ai falls back to.
         mappings.around_next = "aN";
         mappings.inside_next = "iN";
         mappings.around_last = "aL";

@@ -70,35 +70,6 @@
           options.desc = "Save file";
         }
 
-        # Disable default q (macro recording) to prevent accidental hijack of leader key
-        {
-          mode = "n";
-          key = "q";
-          action = "<Nop>";
-          options.noremap = true;
-        }
-        {
-          mode = "n";
-          key = "<leader>Qr";
-          action = "q";
-          options.desc = "Record macro";
-          options.noremap = true;
-        }
-        {
-          mode = "n";
-          key = "<leader>Qp";
-          action = "@";
-          options.desc = "Play macro";
-          options.noremap = true;
-        }
-        {
-          mode = "n";
-          key = "<leader>Ql";
-          action = "@@";
-          options.desc = "Play last macro";
-          options.noremap = true;
-        }
-
         # Quick move to line start/end
         {
           mode = [

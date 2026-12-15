@@ -45,11 +45,6 @@
             icon = "󰅌";
           }
           {
-            __unkeyed-1 = "<leader>Q";
-            group = "macro";
-            icon = "󰑁";
-          }
-          {
             __unkeyed-1 = "<leader>q";
             group = "session";
             icon = "󰅴";
