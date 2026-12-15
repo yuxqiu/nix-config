@@ -14,13 +14,13 @@ let
 in
 stdenvNoCC.mkDerivation rec {
   pname = "pstack";
-  version = "0.9.187";
+  version = "0.9.188";
 
   src = fetchFromGitHub {
     owner = "michael-denyer";
     repo = "pstack-claude";
     rev = "v${version}";
-    hash = "sha256-mesQsWGSlOsCPx47Rdii43Q8KssTharHz4NrT1ja+ic=";
+    hash = "sha256-+d8hUNiAPdtQWZeeBojYY+17E5maMX9BO0FxYMTGrtY=";
   };
 
   nativeBuildInputs = [ bun ];

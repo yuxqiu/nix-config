@@ -16,13 +16,13 @@
 
 buildNpmPackage rec {
   pname = "codeburn";
-  version = "0.9.28";
+  version = "0.9.29";
 
   src = fetchFromGitHub {
     owner = "getagentseal";
     repo = "codeburn";
     rev = "v${version}";
-    hash = "sha256-NwLg4QIaabmf5YiGsE+N9PNx3TuW6RZV+Yyj1/anr1Y=";
+    hash = "sha256-ErRuibxE+n7yxTdcJ/6KiGOhV83s1CcH9P33nJI5/Uw=";
   };
 
   nodejs = nodejs_22;
@@ -35,10 +35,10 @@ buildNpmPackage rec {
   dashDeps = fetchNpmDeps {
     name = "codeburn-${version}-dash-npm-deps";
     src = "${src}/dash";
-    hash = "sha256-buwy6Tsmd1FmHwOYZI5LJbU+W3jEvm9tDZkth3G7AKE=";
+    hash = "sha256-tzD8NjeLMEyCrjXnfHY1RAPJP4r1sWr/YU0wH1iU1EA=";
   };
 
-  npmDepsHash = "sha256-F/d/xn3COOdM0lpog66bo7xJT4GBwZbHKsyrKuKCdgY=";
+  npmDepsHash = "sha256-6wpzlGENp8TDGUB0xVBSgJ6+pemN/4S1wokC1yg035Y=";
 
   postPatch = ''
     # dash/node_modules is provisioned offline in preBuild — drop the

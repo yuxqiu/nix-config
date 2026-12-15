@@ -69,30 +69,9 @@
       # rebuilds the chain without them.
       #
       # Shell completion: `firewall-port __complete WORD...` prints the
-      # candidates for the last WORD, and the zsh and bash completions below
-      # only hand them to the shell.
-      zshCompletion = pkgs.writeText "_firewall-port" ''
-        #compdef firewall-port
-        local -a lines candidates
-        local line
-        lines=("''${(@f)$(firewall-port __complete "''${(@)words[2,CURRENT]}" 2>/dev/null)}")
-        for line in $lines; do
-          [[ -n $line ]] || continue
-          # _describe reads value:description; a colon in the value is escaped.
-          candidates+=("''${''${line%%$'\t'*}//:/\\:}:''${line#*$'\t'}")
-        done
-        (( $#candidates )) && _describe -t firewall-port firewall-port candidates
-      '';
-
-      bashCompletion = pkgs.writeText "firewall-port.bash" ''
-        _firewall_port() {
-          local cur=''${COMP_WORDS[COMP_CWORD]} out
-          out=$(firewall-port __complete "''${COMP_WORDS[@]:1:COMP_CWORD}" 2>/dev/null) || return
-          mapfile -t COMPREPLY < <(compgen -W "$(cut -f1 <<<"$out")" -- "$cur")
-        }
-        complete -F _firewall_port firewall-port
-      '';
-
+      # candidates for the last WORD, and the zsh and bash completions
+      # (firewall-port-completion.zsh, firewall-port-completion.bash) only hand
+      # them to the shell.
       firewall-port =
         (pkgs.writeShellApplication {
           name = "firewall-port";
@@ -235,9 +214,11 @@
           '';
         }).overrideAttrs
           (old: {
+            nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkgs.installShellFiles ];
             buildCommand = old.buildCommand + ''
-              install -Dm444 ${zshCompletion} "$out/share/zsh/site-functions/_firewall-port"
-              install -Dm444 ${bashCompletion} "$out/share/bash-completion/completions/firewall-port"
+              installShellCompletion --cmd firewall-port \
+                --zsh ${./firewall-port-completion.zsh} \
+                --bash ${./firewall-port-completion.bash}
             '';
           });
     in

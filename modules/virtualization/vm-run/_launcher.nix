@@ -71,6 +71,7 @@
 {
   lib,
   writeShellApplication,
+  installShellFiles,
   writeShellScript,
   bash,
   coreutils,
@@ -636,8 +637,10 @@ in
 }).overrideAttrs
   (old: {
     # The completion scripts hand `vm-run __complete`'s candidates to the shell.
+    nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ installShellFiles ];
     buildCommand = old.buildCommand + ''
-      install -Dm444 ${./completion.zsh} "$out/share/zsh/site-functions/_vm-run"
-      install -Dm444 ${./completion.bash} "$out/share/bash-completion/completions/vm-run"
+      installShellCompletion --cmd vm-run \
+        --zsh ${./completion.zsh} \
+        --bash ${./completion.bash}
     '';
   })
