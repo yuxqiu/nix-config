@@ -11,9 +11,9 @@
 #   vm-run templates                      template names
 #
 # Shell completion: `vm-run __complete WORD...` prints the candidates for the
-# last WORD, and the zsh and bash scripts next to this file (completion.zsh,
-# completion.bash) only hand them to the shell, so the rules of what goes
-# where live here, beside the argument parsing they follow.
+# last WORD, and the shared zsh and bash files in lib/completion/ only hand
+# them to the shell, so the rules of what goes where live here, beside the
+# argument parsing they follow.
 #
 # Everything runs as the calling user. QEMU needs only /dev/kvm and
 # /dev/vhost-vsock, which systemd's udev rules make world-accessible. The host
@@ -70,8 +70,8 @@
 # storage, refuses the session unless the storage view is mounted.
 {
   lib,
+  callPackage,
   writeShellApplication,
-  installShellFiles,
   writeShellScript,
   bash,
   coreutils,
@@ -162,7 +162,7 @@ let
       -- "$runner"
   '';
 in
-(writeShellApplication {
+callPackage ../../../lib/completion { } (writeShellApplication {
   name = "vm-run";
   runtimeInputs = [
     coreutils
@@ -634,13 +634,4 @@ in
       *) cmd_run "$@" ;;
     esac
   '';
-}).overrideAttrs
-  (old: {
-    # The completion scripts hand `vm-run __complete`'s candidates to the shell.
-    nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ installShellFiles ];
-    buildCommand = old.buildCommand + ''
-      installShellCompletion --cmd vm-run \
-        --zsh ${./completion.zsh} \
-        --bash ${./completion.bash}
-    '';
-  })
+})

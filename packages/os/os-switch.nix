@@ -6,13 +6,14 @@
 # `hm-news` come from PATH: the system's Nix, matching the daemon, and the
 # new generation's hm-news.
 {
+  callPackage,
   writeShellApplication,
   jq,
   nh,
   openssh,
   os-spec,
 }:
-writeShellApplication {
+callPackage ../../lib/completion { } (writeShellApplication {
   name = "os-switch";
   # The command run on the target over ssh is built here on purpose,
   # with every value quoted by `printf %q`.
@@ -23,7 +24,24 @@ writeShellApplication {
     openssh
     os-spec
   ];
-  text = ''
+  text = builtins.readFile ./_lib/complete.sh + ''
+    # `os-switch __complete WORD...` (lib/completion/completion.zsh): the host, then a
+    # target from ssh's hosts, then --build-on and its value after a target.
+    if [ "''${1-}" = __complete ]; then
+      shift
+      case $# in
+        1) complete_flake_hosts ;;
+        2) echo @hosts ;;
+        3) [[ $2 == -* ]] || printf '%s\t%s\n' --build-on "where to evaluate and build" ;;
+        4)
+          [ "$3" != --build-on ] || printf '%s\t%s\n' \
+            local "evaluate and build here, copy the closure over" \
+            remote "upload the flake; the target evaluates and builds"
+          ;;
+      esac
+      exit 0
+    fi
+
     usage() {
       echo "Usage: os-switch <flake-output-name> [user@host [--build-on local|remote]] [nh os switch flags...]"
       echo "Example: os-switch cedrus"
@@ -93,4 +111,4 @@ writeShellApplication {
       esac
     fi
   '';
-}
+})

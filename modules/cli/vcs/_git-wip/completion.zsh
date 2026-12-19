@@ -17,5 +17,9 @@ for line in $lines; do
   candidates+=("${${line%%$'\t'*}//:/\\:}:${line#*$'\t'}")
 done
 (( $#candidates )) && _describe -t wip-remotes 'wip remote' candidates && ret=0
-(( hosts )) && _hosts && ret=0
+if (( hosts )); then
+  # A typed user@ stays; the host after it is completed.
+  compset -P '*@'
+  _hosts && ret=0
+fi
 return ret

@@ -5,8 +5,8 @@
       dnscrypt-resolvers = pkgs.fetchFromGitHub {
         owner = "DNSCrypt";
         repo = "dnscrypt-resolvers";
-        rev = "e0b73ac18c3fafe980acbfb0fcd0420854913003"; # follow:branch master
-        hash = "sha256-yv6YcCLKKlZQdKEi1sjZ9YpcZaJIFrm9vTQ0hS0mvBQ=";
+        rev = "e1fe953ffa6f116c5cfb28e4844c2843d9b7dde2"; # follow:branch master
+        hash = "sha256-wF9RYm+HPFpf5s0jNGjyPsyJ6dapJRXEQ1LnrWpAFM0=";
       };
       # Key the dnscrypt-resolvers lists are signed with (published in that
       # repo's README).

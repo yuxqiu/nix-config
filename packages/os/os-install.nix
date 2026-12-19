@@ -27,6 +27,7 @@
 # missing on the running machine.
 {
   lib,
+  callPackage,
   writeShellApplication,
   age,
   coreutils,
@@ -45,7 +46,7 @@ let
   nonPublic = import ../../lib/non-public-addresses.nix;
   nonPublicRanges = lib.concatStringsSep " " (nonPublic.ipv4 ++ nonPublic.ipv6);
 in
-writeShellApplication {
+callPackage ../../lib/completion { } (writeShellApplication {
   name = "os-install";
   # The commands run on the target over ssh are built here on purpose, with
   # every value quoted by `printf %q`.
@@ -64,180 +65,198 @@ writeShellApplication {
     sops-tools
     yq-go
   ];
-  text = builtins.readFile ./_lib/host.sh + ''
-    if [ $# -lt 2 ] || [[ "$1" == -* ]] || [[ "$2" == -* ]]; then
-      echo "Usage: os-install <host> <[user@]address> [--keep-state] [nixos-anywhere flags...]" >&2
-      echo "Example: os-install dracaena root@<ip>" >&2
-      exit 1
-    fi
-    host="$1"
-    target="$2"
-    shift 2
-    keep_state=""
-    flags=()
-    for arg in "$@"; do
-      case "$arg" in
-        --keep-state) keep_state=1 ;;
-        *) flags+=("$arg") ;;
-      esac
-    done
-    if [ -n "$keep_state" ]; then
-      for arg in "''${flags[@]}"; do
+  text =
+    builtins.readFile ./_lib/host.sh
+    + builtins.readFile ./_lib/complete.sh
+    + ''
+      # `os-install __complete WORD...` (lib/completion/completion.zsh): the host, the
+      # target from ssh's hosts, then --keep-state until it is given.
+      if [ "''${1-}" = __complete ]; then
+        shift
+        case $# in
+          1) complete_flake_hosts ;;
+          2) echo @hosts ;;
+          *)
+            [[ " ''${*:3:$#-3} " == *" --keep-state "* ]] ||
+              printf '%s\t%s\n' --keep-state "copy the kept state from the running machine first"
+            ;;
+        esac
+        exit 0
+      fi
+
+      if [ $# -lt 2 ] || [[ "$1" == -* ]] || [[ "$2" == -* ]]; then
+        echo "Usage: os-install <host> <[user@]address> [--keep-state] [nixos-anywhere flags...]" >&2
+        echo "Example: os-install dracaena root@<ip>" >&2
+        exit 1
+      fi
+      host="$1"
+      target="$2"
+      shift 2
+      keep_state=""
+      flags=()
+      for arg in "$@"; do
         case "$arg" in
-          --phases*) echo "--keep-state sets nixos-anywhere's --phases itself" >&2; exit 1 ;;
+          --keep-state) keep_state=1 ;;
+          *) flags+=("$arg") ;;
         esac
       done
-    fi
-
-    # nixos-anywhere kexecs into its installer, which keeps only the
-    # machine's own network: no VPN, nothing reached through a jump host. So
-    # the target has to be a public address of the machine itself. Resolve it
-    # as ssh would (aliases, HostName), then require every address it
-    # resolves to to be outside lib/non-public-addresses.nix.
-    # grepcidr exits 1 both for no match and for a pattern it rejects, so
-    # anything it prints on stderr is a failure.
-    is_public_address() {
-      local status=0 err
-      err="$(grepcidr -s -x -e ${lib.escapeShellArg nonPublicRanges} 2>&1 >/dev/null <<<"$1")" || status=$?
-      [ -z "$err" ] || die "grepcidr could not check $1: $err"
-      case $status in
-        0) return 1 ;;
-        1) return 0 ;;
-        *) die "grepcidr could not check $1 (exit $status)" ;;
-      esac
-    }
-    ssh_host="$(ssh -G "$target" | awk '$1 == "hostname" { print $2; exit }')"
-    [ -n "$ssh_host" ] || die "could not resolve $target with ssh -G"
-    mapfile -t addresses < <(getent ahosts "$ssh_host" | awk '{ print $1 }' | sort -u)
-    [ "''${#addresses[@]}" -gt 0 ] || die "$target goes to $ssh_host, which does not resolve"
-    for address in "''${addresses[@]}"; do
-      is_public_address "$address" ||
-        die "$target goes to $ssh_host ($address), not a public address; the installer nixos-anywhere boots into has only the machine's own network, so use the machine's public IP"
-    done
-
-    # Checked before nixos-anywhere wipes the target, not after.
-    host_files "$host"
-    load_host_facts "$host"
-    mapfile -t missing_secrets < <(missing_user_secrets)
-    [ "''${#missing_secrets[@]}" -eq 0 ] || die "$secrets lacks secrets $host needs before users exist, so those users would have no password: ''${missing_secrets[*]}; add them with: sops-update admin $secrets"
-    # A system that fails to evaluate fails here rather than after
-    # nixos-anywhere has wiped the target. Without the hardware file it is
-    # generated on the target first, so the system can only be evaluated then.
-    if [ -e "$hardware" ]; then
-      nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.drvPath" >/dev/null
-    fi
-
-    # tmpfs, so the private key and kept state never touch this machine's disk.
-    work="$(mktemp -d -p /dev/shm os-install.XXXXXXXX)"
-    installed=""
-    wiping=""
-    cleanup() {
-      # Once nixos-anywhere has started, the target may be wiped: the copy of
-      # its kept state is then the only one, so keep it rather than delete it.
-      if [ -z "$installed" ] && [ -n "$wiping" ] && [ -f "$work/state.tar" ]; then
-        kept_archive="$(mktemp -p /dev/shm "os-install-$host-state.XXXXXXXX.tar")"
-        mv "$work/state.tar" "$kept_archive"
-        chmod 600 "$kept_archive"
-        echo "Install did not finish and $target may be wiped. Its kept state is in $kept_archive;" >&2
-        echo "once the new system is installed and mounted at /mnt, restore it with:" >&2
-        echo "  ssh $target \"tar -C /mnt$storage --numeric-owner --same-owner --xattrs --acls -xpf -\" < $kept_archive" >&2
+      if [ -n "$keep_state" ]; then
+        for arg in "''${flags[@]}"; do
+          case "$arg" in
+            --phases*) echo "--keep-state sets nixos-anywhere's --phases itself" >&2; exit 1 ;;
+          esac
+        done
       fi
-      if [ -z "$installed" ] && [ -f "$work/backup/.sops.yaml" ]; then
-        cp "$work/backup/.sops.yaml" .sops.yaml
-        cp "$work/backup/secrets.yaml" "$secrets"
-        echo "Install did not finish; restored .sops.yaml and $secrets" >&2
+
+      # nixos-anywhere kexecs into its installer, which keeps only the
+      # machine's own network: no VPN, nothing reached through a jump host. So
+      # the target has to be a public address of the machine itself. Resolve it
+      # as ssh would (aliases, HostName), then require every address it
+      # resolves to to be outside lib/non-public-addresses.nix.
+      # grepcidr exits 1 both for no match and for a pattern it rejects, so
+      # anything it prints on stderr is a failure.
+      is_public_address() {
+        local status=0 err
+        err="$(grepcidr -s -x -e ${lib.escapeShellArg nonPublicRanges} 2>&1 >/dev/null <<<"$1")" || status=$?
+        [ -z "$err" ] || die "grepcidr could not check $1: $err"
+        case $status in
+          0) return 1 ;;
+          1) return 0 ;;
+          *) die "grepcidr could not check $1 (exit $status)" ;;
+        esac
+      }
+      ssh_host="$(ssh -G "$target" | awk '$1 == "hostname" { print $2; exit }')"
+      [ -n "$ssh_host" ] || die "could not resolve $target with ssh -G"
+      mapfile -t addresses < <(getent ahosts "$ssh_host" | awk '{ print $1 }' | sort -u)
+      [ "''${#addresses[@]}" -gt 0 ] || die "$target goes to $ssh_host, which does not resolve"
+      for address in "''${addresses[@]}"; do
+        is_public_address "$address" ||
+          die "$target goes to $ssh_host ($address), not a public address; the installer nixos-anywhere boots into has only the machine's own network, so use the machine's public IP"
+      done
+
+      # Checked before nixos-anywhere wipes the target, not after.
+      host_files "$host"
+      load_host_facts "$host"
+      mapfile -t missing_secrets < <(missing_user_secrets)
+      [ "''${#missing_secrets[@]}" -eq 0 ] || die "$secrets lacks secrets $host needs before users exist, so those users would have no password: ''${missing_secrets[*]}; add them with: sops-update admin $secrets"
+      # A system that fails to evaluate fails here rather than after
+      # nixos-anywhere has wiped the target. Without the hardware file it is
+      # generated on the target first, so the system can only be evaluated then.
+      if [ -e "$hardware" ]; then
+        nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.drvPath" >/dev/null
       fi
-      rm -rf "$work"
-    }
-    trap cleanup EXIT
 
-    if [ -n "$keep_state" ]; then
-      [ -n "$storage" ] || die "--keep-state needs a host with an ephemeral root (persistence.storage)"
-      mapfile -t kept < <(jq -r '.keptPaths[]' <<<"$facts")
-      [ "''${#kept[@]}" -gt 0 ] || die "$host keeps no paths"
+      # tmpfs, so the private key and kept state never touch this machine's disk.
+      work="$(mktemp -d -p /dev/shm os-install.XXXXXXXX)"
+      installed=""
+      wiping=""
+      cleanup() {
+        # Once nixos-anywhere has started, the target may be wiped: the copy of
+        # its kept state is then the only one, so keep it rather than delete it.
+        if [ -z "$installed" ] && [ -n "$wiping" ] && [ -f "$work/state.tar" ]; then
+          kept_archive="$(mktemp -p /dev/shm "os-install-$host-state.XXXXXXXX.tar")"
+          mv "$work/state.tar" "$kept_archive"
+          chmod 600 "$kept_archive"
+          echo "Install did not finish and $target may be wiped. Its kept state is in $kept_archive;" >&2
+          echo "once the new system is installed and mounted at /mnt, restore it with:" >&2
+          echo "  ssh $target \"tar -C /mnt$storage --numeric-owner --same-owner --xattrs --acls -xpf -\" < $kept_archive" >&2
+        fi
+        if [ -z "$installed" ] && [ -f "$work/backup/.sops.yaml" ]; then
+          cp "$work/backup/.sops.yaml" .sops.yaml
+          cp "$work/backup/secrets.yaml" "$secrets"
+          echo "Install did not finish; restored .sops.yaml and $secrets" >&2
+        fi
+        rm -rf "$work"
+      }
+      trap cleanup EXIT
 
-      quoted="$(printf '%q ' "''${kept[@]}")"
-      missing="$(ssh "$target" "for p in $quoted; do [ -e \"\$p\" ] || [ -L \"\$p\" ] || echo \"\$p\"; done")" ||
-        die "could not reach $target"
-      [ -z "$missing" ] || die "kept paths missing on $target (create them there or drop them from the config):
-    $missing"
-      # The key's directory is kept, so it is at keyFile on the running
-      # machine.
-      ssh "$target" "test -s $(printf '%q' "$key_file")" || die "no age key on $target at $key_file"
+      if [ -n "$keep_state" ]; then
+        [ -n "$storage" ] || die "--keep-state needs a host with an ephemeral root (persistence.storage)"
+        mapfile -t kept < <(jq -r '.keptPaths[]' <<<"$facts")
+        [ "''${#kept[@]}" -gt 0 ] || die "$host keeps no paths"
 
-      # Member names are relative to /, and unpack relative to the storage.
-      members=()
-      for p in "''${kept[@]}"; do members+=("''${p#/}"); done
-      # The machine keeps running while this is read. GNU tar exits 1 when a
-      # file changes as it reads it: fine for live logs (journald rotates a
-      # damaged journal file), not for keys or service state, so anything
-      # else that changed stops here. 2 or more is a fatal tar error.
-      status=0
-      ssh "$target" "tar -C / --numeric-owner --xattrs --acls -cpf - -- $(printf '%q ' "''${members[@]}")" > "$work/state.tar" 2> "$work/tar.err" ||
-        status=$?
-      changed="$(sed -n 's/^tar: \(.*\): file changed as we read it$/\1/p' "$work/tar.err")"
-      if [ "$status" -eq 1 ] && [ -n "$changed" ] && ! grep -v '^var/log/' <<<"$changed" | grep -q . && [ "$(grep -vc 'file changed as we read it' "$work/tar.err")" -eq 0 ]; then
-        echo "Logs changed while being copied (kept as read): $(tr '\n' ' ' <<<"$changed")"
-      elif [ "$status" -ne 0 ]; then
-        cat "$work/tar.err" >&2
-        die "could not copy the kept state from $target (files other than logs changed, or tar failed; nothing was wiped)"
+        quoted="$(printf '%q ' "''${kept[@]}")"
+        missing="$(ssh "$target" "for p in $quoted; do [ -e \"\$p\" ] || [ -L \"\$p\" ] || echo \"\$p\"; done")" ||
+          die "could not reach $target"
+        [ -z "$missing" ] || die "kept paths missing on $target (create them there or drop them from the config):
+      $missing"
+        # The key's directory is kept, so it is at keyFile on the running
+        # machine.
+        ssh "$target" "test -s $(printf '%q' "$key_file")" || die "no age key on $target at $key_file"
+
+        # Member names are relative to /, and unpack relative to the storage.
+        members=()
+        for p in "''${kept[@]}"; do members+=("''${p#/}"); done
+        # The machine keeps running while this is read. GNU tar exits 1 when a
+        # file changes as it reads it: fine for live logs (journald rotates a
+        # damaged journal file), not for keys or service state, so anything
+        # else that changed stops here. 2 or more is a fatal tar error.
+        status=0
+        ssh "$target" "tar -C / --numeric-owner --xattrs --acls -cpf - -- $(printf '%q ' "''${members[@]}")" > "$work/state.tar" 2> "$work/tar.err" ||
+          status=$?
+        changed="$(sed -n 's/^tar: \(.*\): file changed as we read it$/\1/p' "$work/tar.err")"
+        if [ "$status" -eq 1 ] && [ -n "$changed" ] && ! grep -v '^var/log/' <<<"$changed" | grep -q . && [ "$(grep -vc 'file changed as we read it' "$work/tar.err")" -eq 0 ]; then
+          echo "Logs changed while being copied (kept as read): $(tr '\n' ' ' <<<"$changed")"
+        elif [ "$status" -ne 0 ]; then
+          cat "$work/tar.err" >&2
+          die "could not copy the kept state from $target (files other than logs changed, or tar failed; nothing was wiped)"
+        fi
+        install -d -m 700 "$work/key"
+        tar -C "$work/key" -xf "$work/state.tar" "''${key_file#/}"
+        recipient="$(age-keygen -y "$work/key/''${key_file#/}")"
+        key_has_access "$recipient" || die "the kept key on $target has no access to $secrets; grant it with sops-update-key first"
+        echo "Copied $(du -h "$work/state.tar" | cut -f1) of kept state from $target; reusing its age key."
+        anywhere=(--phases "kexec,disko,install")
+      else
+        root="$work/root"
+        # nixos-anywhere unpacks these under the new system's /, which is wiped
+        # at boot on a host with an ephemeral root; the key's directory is kept, so
+        # it goes on the storage.
+        key="$root$storage$key_file"
+        # sops-update-key reads the recipient from the key's .pub.
+        make_key "$key"
+
+        install -d -m 700 "$work/backup"
+        cp .sops.yaml "$work/backup/.sops.yaml"
+        cp "$secrets" "$work/backup/secrets.yaml"
+        # A reinstall wipes the machine and its old key.
+        grant_host_key "$key"
+        anywhere=(--extra-files "$root")
       fi
-      install -d -m 700 "$work/key"
-      tar -C "$work/key" -xf "$work/state.tar" "''${key_file#/}"
-      recipient="$(age-keygen -y "$work/key/''${key_file#/}")"
-      key_has_access "$recipient" || die "the kept key on $target has no access to $secrets; grant it with sops-update-key first"
-      echo "Copied $(du -h "$work/state.tar" | cut -f1) of kept state from $target; reusing its age key."
-      anywhere=(--phases "kexec,disko,install")
-    else
-      root="$work/root"
-      # nixos-anywhere unpacks these under the new system's /, which is wiped
-      # at boot on a host with an ephemeral root; the key's directory is kept, so
-      # it goes on the storage.
-      key="$root$storage$key_file"
-      # sops-update-key reads the recipient from the key's .pub.
-      make_key "$key"
 
-      install -d -m 700 "$work/backup"
-      cp .sops.yaml "$work/backup/.sops.yaml"
-      cp "$secrets" "$work/backup/secrets.yaml"
-      # A reinstall wipes the machine and its old key.
-      grant_host_key "$key"
-      anywhere=(--extra-files "$root")
-    fi
+      generate=()
+      if [ ! -e "$hardware" ]; then
+        generate=(--generate-hardware-config nixos-generate-config "$hardware")
+      fi
 
-    generate=()
-    if [ ! -e "$hardware" ]; then
-      generate=(--generate-hardware-config nixos-generate-config "$hardware")
-    fi
+      wiping=1
+      nixos-anywhere "''${generate[@]}" "''${anywhere[@]}" --flake ".#$host" --target-host "$target" "''${flags[@]}"
 
-    wiping=1
-    nixos-anywhere "''${generate[@]}" "''${anywhere[@]}" --flake ".#$host" --target-host "$target" "''${flags[@]}"
+      if [ -n "$keep_state" ]; then
+        # The machine is still in nixos-anywhere's installer with the new system
+        # mounted at /mnt; unpack as root so owners and modes come back as they
+        # were, then reboot into it.
+        ssh "$target" "tar -C $(printf '%q' "/mnt$storage") --numeric-owner --same-owner --xattrs --acls -xpf -" < "$work/state.tar" ||
+          die "could not unpack the kept state on $target; it is still in the installer, nothing rebooted"
+        # systemd unmounts everything itself; `umount -R /mnt` fails when /mnt
+        # is not a mount point itself, as with root on tmpfs.
+        ssh "$target" "systemctl reboot" || true
+      fi
+      installed=1
 
-    if [ -n "$keep_state" ]; then
-      # The machine is still in nixos-anywhere's installer with the new system
-      # mounted at /mnt; unpack as root so owners and modes come back as they
-      # were, then reboot into it.
-      ssh "$target" "tar -C $(printf '%q' "/mnt$storage") --numeric-owner --same-owner --xattrs --acls -xpf -" < "$work/state.tar" ||
-        die "could not unpack the kept state on $target; it is still in the installer, nothing rebooted"
-      # systemd unmounts everything itself; `umount -R /mnt` fails when /mnt
-      # is not a mount point itself, as with root on tmpfs.
-      ssh "$target" "systemctl reboot" || true
-    fi
-    installed=1
+      # The installed system has a new SSH host key, unless the old ones were
+      # kept.
+      address="''${target#*@}"
+      if [ -f ~/.ssh/known_hosts ] && ! { [ -n "$keep_state" ] && printf '%s\n' "''${kept[@]}" | grep -q '^/etc/ssh/ssh_host_'; }; then
+        ssh-keygen -R "$address" >/dev/null
+      fi
 
-    # The installed system has a new SSH host key, unless the old ones were
-    # kept.
-    address="''${target#*@}"
-    if [ -f ~/.ssh/known_hosts ] && ! { [ -n "$keep_state" ] && printf '%s\n' "''${kept[@]}" | grep -q '^/etc/ssh/ssh_host_'; }; then
-      ssh-keygen -R "$address" >/dev/null
-    fi
-
-    echo
-    if [ -n "$keep_state" ]; then
-      echo "Installed $host with its kept state and age key; .sops.yaml is unchanged."
-    else
-      echo "Installed $host; its age key is on the new system and can read $secrets."
-      echo "Commit .sops.yaml and $secrets."
-    fi
-  '';
-}
+      echo
+      if [ -n "$keep_state" ]; then
+        echo "Installed $host with its kept state and age key; .sops.yaml is unchanged."
+      else
+        echo "Installed $host; its age key is on the new system and can read $secrets."
+        echo "Commit .sops.yaml and $secrets."
+      fi
+    '';
+})

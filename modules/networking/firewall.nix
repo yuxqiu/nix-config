@@ -69,11 +69,10 @@
       # rebuilds the chain without them.
       #
       # Shell completion: `firewall-port __complete WORD...` prints the
-      # candidates for the last WORD, and the zsh and bash completions
-      # (firewall-port-completion.zsh, firewall-port-completion.bash) only hand
-      # them to the shell.
-      firewall-port =
-        (pkgs.writeShellApplication {
+      # candidates for the last WORD, and lib/completion/completion.zsh and
+      # lib/completion/completion.bash only hand them to the shell.
+      firewall-port = pkgs.callPackage ../../lib/completion { } (
+        pkgs.writeShellApplication {
           name = "firewall-port";
           # the iptables whose nixos-fw chain the firewall loaded
           runtimeInputs = [
@@ -212,15 +211,8 @@
               done
             done
           '';
-        }).overrideAttrs
-          (old: {
-            nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ pkgs.installShellFiles ];
-            buildCommand = old.buildCommand + ''
-              installShellCompletion --cmd firewall-port \
-                --zsh ${./firewall-port-completion.zsh} \
-                --bash ${./firewall-port-completion.bash}
-            '';
-          });
+        }
+      );
     in
     {
       options.networking.firewall.onDemandPorts = lib.mkOption {

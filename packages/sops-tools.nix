@@ -11,6 +11,7 @@
 # out when the command exits, so no session is left behind.
 {
   lib,
+  callPackage,
   writeShellApplication,
   symlinkJoin,
   writeText,
@@ -74,6 +75,55 @@ let
     esac
   '';
 
+  # Used by completeSh and lib-sh; each tool's text starts with it.
+  rootSh = ''
+    die() { echo "$*" >&2; exit 1; }
+
+    # Directory holding .sops.yaml: the current one, else the git root.
+    find_sops_root() {
+      if [ -f .sops.yaml ]; then
+        pwd
+      elif root="$(git rev-parse --show-toplevel 2>/dev/null)" && [ -f "$root/.sops.yaml" ]; then
+        echo "$root"
+      else
+        die "Could not find .sops.yaml"
+      fi
+    }
+  '';
+
+  # `<tool> __complete WORD...` (lib/completion/completion.zsh), answered
+  # before lib-sh runs, so completing makes no temporary directory or
+  # Proton Pass session.
+  completeSh = ''
+    # A key argument: admin or a local key file. [user@]host:/path is not
+    # offered: listing a remote path would ssh on every Tab.
+    complete_keys() {
+      printf '%s\t%s\n' admin "the admin key, from Proton Pass"
+      echo @files
+    }
+
+    # The git-tracked files a .sops.yaml creation rule matches, by the same
+    # bash =~ test sops-update-key uses to pick a file's rule, relative to
+    # the current directory; any file when there is no .sops.yaml.
+    complete_sops_files() {
+      local root file regex
+      local -a regexes
+      if ! root="$(find_sops_root 2>/dev/null)"; then
+        echo @files
+        return
+      fi
+      mapfile -t regexes < <(yq '.creation_rules[].path_regex' "$root/.sops.yaml")
+      while IFS= read -r file; do
+        for regex in "''${regexes[@]}"; do
+          if [[ $file =~ $regex ]]; then
+            printf '%s\t%s\n' "$(realpath --relative-to=. "$root/$file")" "sops file"
+            break
+          fi
+        done
+      done < <(git -C "$root" ls-files)
+    }
+  '';
+
   lib-sh = ''
     ${useKeyFile}
     # Every ssh/scp below shares one authenticated connection per host, so
@@ -98,8 +148,6 @@ let
       rm -rf "$pass_dir"
     }
     trap cleanup EXIT
-
-    die() { echo "$*" >&2; exit 1; }
 
     # A private Proton Pass session per run: a fresh session directory on a
     # tmpfs and a random key that exists only in this process's environment
@@ -184,17 +232,6 @@ let
       esac
     }
 
-    # Directory holding .sops.yaml: the current one, else the git root.
-    find_sops_root() {
-      if [ -f .sops.yaml ]; then
-        pwd
-      elif root="$(git rev-parse --show-toplevel 2>/dev/null)" && [ -f "$root/.sops.yaml" ]; then
-        echo "$root"
-      else
-        die "Could not find .sops.yaml"
-      fi
-    }
-
     # remote_sops <edit|reencrypt> <host:key> <local file> <path rel. to .sops.yaml> <.sops.yaml>
     remote_sops() {
       local mode="$1" spec="$2" local_file="$3" rel="$4" sops_yaml="$5"
@@ -220,10 +257,21 @@ let
     yq-go
   ];
 
-  sops-update = writeShellApplication {
+  sops-update = callPackage ../lib/completion { } (writeShellApplication {
     name = "sops-update";
     runtimeInputs = runtimeInputs ++ [ neovim ];
     text = ''
+      ${rootSh}
+      ${completeSh}
+      if [ "''${1-}" = __complete ]; then
+        shift
+        case $# in
+          1) complete_keys ;;
+          2) complete_sops_files ;;
+        esac
+        exit 0
+      fi
+
       ${lib-sh}
 
       if [ "$#" -ne 2 ]; then
@@ -244,12 +292,29 @@ let
         EDITOR=nvim sops "$file"
       fi
     '';
-  };
+  });
 
-  sops-update-key = writeShellApplication {
+  sops-update-key = callPackage ../lib/completion { } (writeShellApplication {
     name = "sops-update-key";
     inherit runtimeInputs;
     text = ''
+      ${rootSh}
+      ${completeSh}
+      if [ "''${1-}" = __complete ]; then
+        shift
+        case $# in
+          1)
+            printf '%s\t%s\n' \
+              add "give <key> access to <file>" \
+              remove "take access from <key>" \
+              replace "swap the host key named after <file> for <key>"
+            ;;
+          2 | 3) complete_keys ;;
+          4) complete_sops_files ;;
+        esac
+        exit 0
+      fi
+
       ${lib-sh}
 
       usage() {
@@ -367,7 +432,7 @@ let
       fi
       echo "$mode: done; review and commit .sops.yaml and $file_rel" >&2
     '';
-  };
+  });
 in
 symlinkJoin {
   name = "sops-tools";
