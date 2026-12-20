@@ -55,7 +55,7 @@
 # `microvm.extraArgsScript`, set up by the vm-run Home Manager module):
 # VM_RUN_DIR (holds key.pub and work), VM_RUN_CID, VM_RUN_SEED,
 # VM_RUN_STORAGE (the storage directory, empty without one) and, when not
-# empty, VM_RUN_CPU (empty on aarch64), VM_RUN_CPUS and VM_RUN_MEM.
+# empty, VM_RUN_CPUS and VM_RUN_MEM.
 #
 # A template may have seed programs (the guest's `vm-run.seeds`): vm-run runs
 # each on the host before boot with the run's seed directory, empty at the
@@ -88,7 +88,8 @@
   guest,
   # Template name -> { runner (the program that starts the VM: its
   # share servers, then microvm.nix's runner); seeds (a list of programs);
-  # storage (a directory name, or null) }.
+  # storage (a directory name, or null); hypervisor; tap (null or the
+  # interface's name and build-time multiQueue flag) }.
   templates,
 }:
 let
@@ -121,24 +122,69 @@ let
     route_rejects() {
       ${iproute2}/bin/ip -"$1" route show | ${gawk}/bin/awk -v family="$2" '
         $1 == "default" || $1 == "nexthop" { next }
-        $1 ~ /^[0-9A-Fa-f.:]+(\/[0-9]+)?$/ { print "add rule inet vm_run output " family " daddr " $1 " reject"; next }
+        $1 ~ /^[0-9A-Fa-f.:]+(\/[0-9]+)?$/ { print "add rule inet vm_run destinations " family " daddr " $1 " reject"; next }
         { print "vm-run: cannot read route: " $0 > "/dev/stderr"; exit 1 }'
     }
     {
       ${coreutils}/bin/cat <<'EOF'
     table inet vm_run {
+      chain destinations {
+        ip daddr ${guest.dns} meta l4proto { tcp, udp } th dport 53 accept
+        ip daddr { ${lib.concatStringsSep ", " rejectedIpv4} } counter reject
+        ip6 daddr { ${lib.concatStringsSep ", " nonPublic.ipv6} } reject
+      }
       chain output {
         type filter hook output priority filter; policy accept;
         oifname "lo" accept
-        ip daddr ${guest.dns} meta l4proto { tcp, udp } th dport 53 accept
-        ip daddr { ${lib.concatStringsSep ", " rejectedIpv4} } reject
-        ip6 daddr { ${lib.concatStringsSep ", " nonPublic.ipv6} } reject
+        # RFC 4861 sections 7.1.1-7.1.2: link-layer neighbor discovery
+        # uses hop limit 255, including destinations rejected below.
+        ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+        jump destinations
       }
     }
     EOF
       route_rejects 4 ip
       route_rejects 6 ip6
     } | ${nftables}/bin/nft -f -
+
+    # An owned persistent TAP can be opened after the nested UID drop.
+    # Both socket and forwarded traffic use the same destination policy.
+    setup_tap() {
+      local name=$1 multi_queue=$2
+      local -a flags=()
+      if [[ $multi_queue == yes && ''${VM_RUN_CPUS:-} != 1 ]]; then
+        flags+=(multi_queue)
+      fi
+      ${iproute2}/bin/ip tuntap add dev "$name" mode tap user 0 "''${flags[@]}" vnet_hdr
+      ${iproute2}/bin/ip address add ${guest.network.ipv4.gateway}/${toString guest.network.ipv4.prefixLength} dev "$name"
+      ${iproute2}/bin/ip -6 address add ${guest.network.ipv6.gateway}/${toString guest.network.ipv6.prefixLength} dev "$name" nodad
+      ${iproute2}/bin/ip link set "$name" up
+      ${procps}/bin/sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1
+      ${nftables}/bin/nft -f - <<EOF
+    add chain inet vm_run input { type filter hook input priority filter; policy accept; }
+    add rule inet vm_run input iifname "$name" ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+    add rule inet vm_run input iifname "$name" counter drop
+    add chain inet vm_run forward { type filter hook forward priority filter; policy drop; }
+    add rule inet vm_run forward iifname "$name" jump destinations
+    add rule inet vm_run forward iifname "$name" accept
+    add rule inet vm_run forward oifname "$name" ct state { established, related } accept
+    add chain inet vm_run postrouting { type nat hook postrouting priority srcnat; policy accept; }
+    add rule inet vm_run postrouting iifname "$name" masquerade
+    EOF
+    }
+    case $1 in
+      ${lib.concatStrings (
+        lib.mapAttrsToList (
+          name: template:
+          lib.optionalString (template.tap != null) ''
+            ${lib.escapeShellArg name}) setup_tap ${lib.escapeShellArg template.tap.name} ${
+              if template.tap.multiQueue then "yes" else "no"
+            } ;;
+          ''
+        ) templates
+      )}
+    esac
+    shift
     exec ${util-linux}/bin/unshare --mount --propagation private -- ${inMountNamespace} "$@"
   '';
 
@@ -204,6 +250,11 @@ callPackage ../../../lib/completion { } (writeShellApplication {
     )
     state_root="''${XDG_CACHE_HOME:-$HOME/.cache}/vm-run"
     storage_root="''${XDG_DATA_HOME:-$HOME/.local/share}/vm-run/storage"
+    declare -A hypervisors=(
+      ${lib.concatStrings (
+        lib.mapAttrsToList (name: t: "[${lib.escapeShellArg name}]=${t.hypervisor}\n") templates
+      )}
+    )
     ssh_proxy=${systemd}/lib/systemd/systemd-ssh-proxy
 
     die() { echo "vm-run: $*" >&2; exit 1; }
@@ -227,14 +278,22 @@ callPackage ../../../lib/completion { } (writeShellApplication {
     # ssh into instance dir $1, running the shell-quoted remote command $2.
     guest_ssh() {
       local dir=$1 remote=$2 tty=-T
+      local proxy
+      if [[ -d "$dir/auth" ]]; then
+        # systemd-ssh-proxy sends CONNECT to Cloud Hypervisor's Unix socket.
+        # Expand the path in the proxy shell so it stays a single argument.
+        proxy="$ssh_proxy vsock-mux/\"\$VM_RUN_SOCKET\" 22"
+      else
+        proxy="$ssh_proxy vsock/$(cat "$dir/cid") 22"
+      fi
       if [ -t 0 ] && [ -t 1 ]; then tty=-t; fi
       # -F /dev/null: no host ssh config, so no SendEnv, agent or forwarding.
       # The pty request carries TERM (RFC 4254 6.2), so it is set to a
       # common value rather than the host terminal's name.
-      TERM=xterm-256color ssh -F /dev/null "$tty" \
+      VM_RUN_SOCKET="$dir/guest.vsock" TERM=xterm-256color ssh -F /dev/null "$tty" \
         -i "$dir/key" -o IdentitiesOnly=yes \
         -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-        -o ProxyCommand="$ssh_proxy vsock/$(cat "$dir/cid") 22" -o ProxyUseFdpass=yes \
+        -o ProxyCommand="$proxy" -o ProxyUseFdpass=yes \
         ${guest.user}@vm "$remote"
     }
 
@@ -287,28 +346,6 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       printf '%s' "$name"
     }
 
-    # The guest's CPU model, by host vendor: one of QEMU's named models, so
-    # the guest sees the vendor (which KVM passes through anyway) and a name
-    # every guest of that model shares, not the host's CPU. Both models are
-    # old enough that current CPUs have all their features, and both include
-    # the extensions binaries commonly require (AES-NI, PCLMULQDQ). On
-    # aarch64, KVM needs the host model ("Named CPU models generally do not
-    # work with KVM", QEMU docs/system/arm/cpu-features.rst), which the
-    # runner already uses, so nothing is chosen.
-    guest_cpu() {
-      case $(uname -m) in
-        x86_64) ;;
-        aarch64) return 0 ;;
-        *) die "vm-run supports x86_64 and aarch64 hosts only" ;;
-      esac
-      local vendor
-      vendor=$(awk -F': ' '$1 ~ /^vendor_id/ { print $2; exit }' /proc/cpuinfo)
-      case $vendor in
-        GenuineIntel) printf 'Skylake-Client-v4' ;;
-        AuthenticAMD) printf 'EPYC-v4' ;;
-        *) die "no guest CPU model for vendor '$vendor'" ;;
-      esac
-    }
 
     instance_dir() {
       local dir="$state_root/$1"
@@ -368,8 +405,7 @@ callPackage ../../../lib/completion { } (writeShellApplication {
         esac
       done
 
-      local cpu
-      cpu=$(guest_cpu)
+      local hypervisor=''${hypervisors[$template]}
 
       # pasta forwards DNS to the host's first nameserver.
       local resolver
@@ -400,6 +436,10 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       trap 'exit 130' INT TERM HUP
 
       ssh-keygen -q -t ed25519 -N "" -C "" -f "$dir/key"
+      if [[ $hypervisor == cloud-hypervisor ]]; then
+        mkdir "$dir/auth"
+        cp "$dir/key.pub" "$dir/auth/authorized_keys"
+      fi
 
       # Every run gets a seed directory; a template without seeds leaves
       # it empty, and its guest has no seed share to read it.
@@ -420,11 +460,11 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       # setsid: pasta leads a new process group, so killing the group stops
       # pasta, QEMU and the holder together.
       VM_RUN_DIR=$dir VM_RUN_CID=$cid VM_RUN_SEED=$seed VM_RUN_STORAGE=$storage \
-        VM_RUN_CPU=$cpu VM_RUN_CPUS=$cpus VM_RUN_MEM=$mem \
+        VM_RUN_CPUS=$cpus VM_RUN_MEM=$mem \
         setsid pasta --config-net --quiet --no-map-gw \
           -t none -u none -T none -U none \
           --dns-forward ${guest.dns} --dns-host "$resolver" \
-          -- ${inNamespace} "$runner" \
+          -- ${inNamespace} "$template" "$runner" \
         > "$dir/console.log" 2>&1 &
       echo "$!" > "$dir/pid"
 

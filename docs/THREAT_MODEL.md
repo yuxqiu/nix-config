@@ -153,10 +153,37 @@ agents and the commands they run. Each VM is discarded when its session ends.
   the host is on when the VM starts, or the tailnet.
 - **Less fingerprinting and telemetry from agent tools.** The agents'
   telemetry settings are the same as on the host (Claude Code's telemetry
-  and error reporting are off, and so are Codex's analytics). Every guest
-  has the same user, uid, network address and CPU model (by host vendor), so
-  guests look alike. In the VMs, agents have their own logins and install
-  IDs, made in the VM and separate from the host's.
+  and error reporting are off, and so are Codex's analytics). Guests use
+  the same user and UID. QEMU uses a common CPU model per host vendor. Agents
+  have their own logins and install IDs, separate from the host's.
+
+  Guests share common defaults where possible to reveal less about the
+  host. All use the hostname `nixos` and the machine ID derived from it.
+  The launcher passes a fixed SMBIOS UUID, but the offline QEMU guest
+  on cedrus exposes no product UUID in sysfs. The Cloud Hypervisor
+  prototype exposes one. Networked guests use QEMU's default MAC address.
+  Keeping these values stable helps preserve device-bound logins. Their
+  combination can still identify this configuration.
+
+  Each run gets a fresh SSH key pair for authentication and a random
+  vsock CID so the launcher can address that VM.
+
+**Cloud Hypervisor experiment.** The separate test launcher uses the
+default CPU profile, which exposed the host CPU model in the cedrus KVM
+check. The retained passt comparator uses `passt` inside the filtered
+namespace to translate guest traffic into sockets. Its vhost-user connection
+maps guest RAM, so a compromised `passt` could read or change guest data.
+Use disposable data only. The offline agent storage checks use a separate
+directory and never mount existing agent logins.
+
+The experimental CH backend uses TAP. Before the UID drop, the launcher
+creates its owned interface, private addressing and forwarding/NAT rules
+inside the private network namespace. OUTPUT and FORWARD share one
+destination filter, INPUT drops TAP traffic except neighbor discovery,
+and return forwarding requires established/related connection state.
+The VMM still has no network administration capability. It removes inner passt's RAM mapping but sends
+guest Ethernet frames into the host kernel network stack. It is limited
+to disposable fixtures; installed templates still use QEMU.
 
 **Template storage:** the `agent` and `forge` templates share one storage
 directory on the host. It keeps the agents' logins, install IDs, history and
@@ -189,7 +216,10 @@ other templates keep nothing.
   readable by every user on the host anyway.
 - **The network rules are fixed when the VM starts.** A LAN that the host
   joins later is blocked only where a fixed non-public address range covers
-  it. Its public IPv6 prefix stays reachable.
+  it. New globally addressed IPv4 and IPv6 prefixes stay reachable; both
+  cases were reproduced with disconnected fixtures. The owner stops VMs
+  before changing networks and restarts them afterward. There is no
+  automatic network-change guard.
 - **An escape from the guest lands in the user's session or the kernel.** An
   exploit in QEMU or virtiofsd runs as the calling user (limited by its
   namespaces) and reaches what that user can reach. An exploit in KVM runs

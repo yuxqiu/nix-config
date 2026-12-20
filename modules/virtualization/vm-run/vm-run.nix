@@ -30,12 +30,41 @@
         # An address no network uses (inside 169.254.0.0/16, link-local); pasta
         # answers DNS on it, and it is the guest's only nameserver.
         dns = "169.254.1.1";
+        # QEMU's default NIC address (net/net.c), shared across backends.
+        mac = "52:54:00:12:34:56";
+        # Fixed virtual links, isolated per VM. IPv4 matches QEMU's user
+        # network; IPv6 uses a private ULA prefix rather than the host LAN.
+        network = {
+          ipv4 = {
+            address = "10.0.2.15";
+            prefixLength = 24;
+            gateway = "10.0.2.2";
+          };
+          ipv6 = {
+            address = "fd00::15";
+            prefixLength = 64;
+            gateway = "fd00::2";
+          };
+        };
         # Where a guest with storage sees it (_storage.nix); the launcher
         # checks it is mounted before a session starts.
         storageView = "/var/lib/vm-run-storage";
       };
       # Where the run's seed directory (vm-run.seeds) is mounted in the guest.
       seedMount = "/run/vm-run-seed";
+
+      tapInterface =
+        guestConfig:
+        let
+          interfaces = guestConfig.microvm.interfaces;
+          taps = lib.filter (interface: interface.type == "tap") interfaces;
+        in
+        if taps == [ ] then
+          null
+        else if lib.length interfaces != 1 then
+          throw "vm-run: a TAP guest must declare exactly one network interface"
+        else
+          lib.head taps;
 
       # A guest's `vm-run.shares`, every one read through this check: a
       # share's socket path exists only for virtiofs, and QEMU's arguments
@@ -66,6 +95,7 @@
         {
           imports = [
             inputs.microvm.nixosModules.microvm
+            ./_backends/qemu.nix
             (import ./_storage.nix { inherit inputs guest; })
           ];
 
@@ -138,44 +168,13 @@
             systemd.managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_INTERVAL_SEC = "0";
 
             microvm = {
-              hypervisor = "qemu";
-              # Defaults that a run overrides: the CPU model (microvm.nix's
-              # `-cpu host`) by vm-run's choice per x86_64 host vendor, and the CPU
-              # count and memory by `vm-run --cpus/--mem` (VM_RUN_CPU,
-              # VM_RUN_CPUS and VM_RUN_MEM below; see _launcher.nix).
+              # Defaults overridden by vm-run --cpus/--mem at launch.
+              # Each backend translates these values into VMM arguments.
               vcpu = lib.mkDefault 2;
               mem = lib.mkDefault 4096;
               # No control socket: a run ends by killing QEMU.
               socket = null;
-              # Per-run QEMU arguments, from the environment vm-run sets: the
-              # vsock device for SSH, the run's public key as a systemd
-              # credential, the shares, the memory, the CPU model, and the CPU
-              # count when given (for repeated -cpu, -smp and -m QEMU takes the
-              # later value). Devices are the virtio-mmio (`-device`)
-              # variants on QEMU's `microvm` machine (x86_64), which has no
-              # PCI bus, and PCI ones elsewhere (aarch64's `virt`).
-              extraArgsScript =
-                let
-                  bus = if config.microvm.qemu.machine == "microvm" then "device" else "pci";
-                  shareArgs = share: ''
-                    args+=" -chardev socket,id=${share.tag},path=${share.socket}"
-                    args+=" -device vhost-user-fs-${bus},chardev=${share.tag},tag=${share.tag}"
-                  '';
-                in
-                "${pkgs.writeShellScript "vm-run-qemu-args" ''
-                  args="-device vhost-vsock-${bus},guest-cid=$VM_RUN_CID"
-                  args+=" -fw_cfg name=opt/io.systemd.credentials/vm-run.authorized_keys,file=$VM_RUN_DIR/key.pub"
-                  ${lib.concatMapStrings shareArgs shares}
-                  # virtiofsd maps the guest's memory, so it must be a shared
-                  # file mapping (virtiofsd README, "Running"), of the run's
-                  # memory size.
-                  mem=''${VM_RUN_MEM:-${toString config.microvm.mem}M}
-                  args+=" -object memory-backend-memfd,id=vm-run-mem,share=on,size=$mem"
-                  args+=" -machine memory-backend=vm-run-mem -m $mem"
-                  if [ -n "''${VM_RUN_CPU:-}" ]; then args+=" -cpu $VM_RUN_CPU"; fi
-                  if [ -n "''${VM_RUN_CPUS:-}" ]; then args+=" -smp $VM_RUN_CPUS"; fi
-                  echo "$args"
-                ''}";
+
             };
 
             # The work share is always there (vm-run maps directories into
@@ -226,29 +225,65 @@
               '';
             };
 
-            # The guest's side of vm-run's network (_launcher.nix):
-            # QEMU's user-mode network, inside a namespace that reaches only
-            # the internet. DNS goes to pasta's forwarder; the user-mode
-            # network's own DNS address would ask the namespace's empty
-            # loopback.
+            # QEMU translates guest traffic to sockets. CH uses an owned
+            # TAP in the filtered namespace; a separate passt experiment
+            # can override this interface list to empty.
             microvm.interfaces = lib.mkIf config.vm-run.internet [
-              {
-                type = "user";
-                id = "net0";
-                # QEMU's default NIC address (net/net.c), the most common one.
-                mac = "52:54:00:12:34:56";
-              }
+              (
+                {
+                  type = if config.microvm.hypervisor == "cloud-hypervisor" then "tap" else "user";
+                  id = if config.microvm.hypervisor == "cloud-hypervisor" then "vmnet0" else "net0";
+                  inherit (guest) mac;
+                }
+                // lib.optionalAttrs (config.microvm.hypervisor == "cloud-hypervisor") {
+                  # Enable the TAP checksum/segmentation offloads supported
+                  # by microvm.nix's CH runner (offloadOps).
+                  offload = true;
+                }
+              )
             ];
+            microvm.cloud-hypervisor.extraArgs =
+              lib.mkIf
+                (
+                  config.vm-run.internet
+                  && config.microvm.hypervisor == "cloud-hypervisor"
+                  && config.microvm.interfaces == [ ]
+                )
+                [
+                  "--net"
+                  "mac=${guest.mac},vhost_user=true,socket=net.sock,vhost_mode=client"
+                ];
             networking = {
               useNetworkd = true;
               useDHCP = false;
             };
             systemd.network.networks."10-uplink" = lib.mkIf config.vm-run.internet {
               matchConfig.Type = "ether";
-              networkConfig.DHCP = "ipv4";
+              linkConfig = lib.mkIf (tapInterface config != null) {
+                # Both TAP families are configured locally. Finish DAD
+                # before vm-run reports that the guest has completed boot.
+                RequiredForOnline = "routable";
+                RequiredFamilyForOnline = "both";
+              };
+              networkConfig = {
+                DHCP = if tapInterface config != null then "no" else "ipv4";
+              }
+              // lib.optionalAttrs (tapInterface config != null) {
+                # The isolated TAP link has a configured router; accept no RA.
+                IPv6AcceptRA = false;
+              };
+              address = lib.mkIf (tapInterface config != null) (
+                map (network: "${network.address}/${toString network.prefixLength}") (lib.attrValues guest.network)
+              );
+              routes = lib.mkIf (tapInterface config != null) (
+                map (network: { Gateway = network.gateway; }) (lib.attrValues guest.network)
+              );
               dhcpV4Config.UseDNS = false;
               dns = [ guest.dns ];
             };
+            systemd.targets.multi-user.wants = lib.mkIf (tapInterface config != null) [
+              "network-online.target"
+            ];
 
             users = {
               mutableUsers = false;
@@ -338,9 +373,43 @@
           runner = pkgs.writeShellScript "vm-run-${name}-start" ''
             set -eu
             ${lib.concatMapStrings startVirtiofsd (virtiofsShares guestConfig)}
+            ${lib.optionalString
+              (
+                guestConfig.vm-run.internet
+                && guestConfig.microvm.hypervisor == "cloud-hypervisor"
+                && guestConfig.microvm.interfaces == [ ]
+              )
+              ''
+                # Like virtiofsd, passt maps guest RAM. Start it only after
+                # namespace filtering and the UID drop. Use QEMU user-mode
+                # networking's default IPv4 lease and gateway, never the LAN's.
+                # IPv6 uses a private per-VM ULA /64 (RFC 4193) for SLAAC,
+                # with passt's documented fallback link-local router address.
+                ${pkgs.passt}/bin/passt --foreground --one-off --vhost-user --socket net.sock \
+                  -a ${guest.network.ipv4.address}/${toString guest.network.ipv4.prefixLength} -g ${guest.network.ipv4.gateway} \
+                  -a ${guest.network.ipv6.address}/${toString guest.network.ipv6.prefixLength} -g fe80::1 \
+                  --no-map-gw --map-guest-addr none \
+                  --no-dhcp-dns --no-dhcp-search -t none -u none &
+                pid=$!
+                until [ -S net.sock ]; do
+                  kill -0 "$pid" 2>/dev/null || { echo "vm-run: passt exited" >&2; exit 1; }
+                  sleep 0.05
+                done
+              ''
+            }
             exec ${guestConfig.microvm.declaredRunner}/bin/microvm-run
           '';
           inherit (guestConfig.vm-run) seeds storage;
+          inherit (guestConfig.microvm) hypervisor;
+          tap =
+            if tapInterface guestConfig == null then
+              null
+            else
+              {
+                name = (tapInterface guestConfig).id;
+                # microvm.nix's CH runner uses one RX/TX pair per build-time vCPU.
+                multiQueue = guestConfig.microvm.vcpu > 1;
+              };
         };
     in
     {
