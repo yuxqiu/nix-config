@@ -88,8 +88,7 @@
   guest,
   # Template name -> { runner (the program that starts the VM: its
   # share servers, then microvm.nix's runner); seeds (a list of programs);
-  # storage (a directory name, or null); hypervisor; tap (null or the
-  # interface's name and build-time multiQueue flag) }.
+  # storage (a directory name, or null) }.
   templates,
 }:
 let
@@ -122,24 +121,21 @@ let
     route_rejects() {
       ${iproute2}/bin/ip -"$1" route show | ${gawk}/bin/awk -v family="$2" '
         $1 == "default" || $1 == "nexthop" { next }
-        $1 ~ /^[0-9A-Fa-f.:]+(\/[0-9]+)?$/ { print "add rule inet vm_run destinations " family " daddr " $1 " reject"; next }
+        $1 ~ /^[0-9A-Fa-f.:]+(\/[0-9]+)?$/ { print "add rule inet vm_run output " family " daddr " $1 " reject"; next }
         { print "vm-run: cannot read route: " $0 > "/dev/stderr"; exit 1 }'
     }
     {
       ${coreutils}/bin/cat <<'EOF'
     table inet vm_run {
-      chain destinations {
-        ip daddr ${guest.dns} meta l4proto { tcp, udp } th dport 53 accept
-        ip daddr { ${lib.concatStringsSep ", " rejectedIpv4} } counter reject
-        ip6 daddr { ${lib.concatStringsSep ", " nonPublic.ipv6} } reject
-      }
       chain output {
         type filter hook output priority filter; policy accept;
         oifname "lo" accept
         # RFC 4861 sections 7.1.1-7.1.2: link-layer neighbor discovery
         # uses hop limit 255, including destinations rejected below.
         ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
-        jump destinations
+        ip daddr ${guest.dns} meta l4proto { tcp, udp } th dport 53 accept
+        ip daddr { ${lib.concatStringsSep ", " rejectedIpv4} } counter reject
+        ip6 daddr { ${lib.concatStringsSep ", " nonPublic.ipv6} } reject
       }
     }
     EOF
@@ -147,44 +143,6 @@ let
       route_rejects 6 ip6
     } | ${nftables}/bin/nft -f -
 
-    # An owned persistent TAP can be opened after the nested UID drop.
-    # Both socket and forwarded traffic use the same destination policy.
-    setup_tap() {
-      local name=$1 multi_queue=$2
-      local -a flags=()
-      if [[ $multi_queue == yes && ''${VM_RUN_CPUS:-} != 1 ]]; then
-        flags+=(multi_queue)
-      fi
-      ${iproute2}/bin/ip tuntap add dev "$name" mode tap user 0 "''${flags[@]}" vnet_hdr
-      ${iproute2}/bin/ip address add ${guest.network.ipv4.gateway}/${toString guest.network.ipv4.prefixLength} dev "$name"
-      ${iproute2}/bin/ip -6 address add ${guest.network.ipv6.gateway}/${toString guest.network.ipv6.prefixLength} dev "$name" nodad
-      ${iproute2}/bin/ip link set "$name" up
-      ${procps}/bin/sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1
-      ${nftables}/bin/nft -f - <<EOF
-    add chain inet vm_run input { type filter hook input priority filter; policy accept; }
-    add rule inet vm_run input iifname "$name" ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
-    add rule inet vm_run input iifname "$name" counter drop
-    add chain inet vm_run forward { type filter hook forward priority filter; policy drop; }
-    add rule inet vm_run forward iifname "$name" jump destinations
-    add rule inet vm_run forward iifname "$name" accept
-    add rule inet vm_run forward oifname "$name" ct state { established, related } accept
-    add chain inet vm_run postrouting { type nat hook postrouting priority srcnat; policy accept; }
-    add rule inet vm_run postrouting iifname "$name" masquerade
-    EOF
-    }
-    case $1 in
-      ${lib.concatStrings (
-        lib.mapAttrsToList (
-          name: template:
-          lib.optionalString (template.tap != null) ''
-            ${lib.escapeShellArg name}) setup_tap ${lib.escapeShellArg template.tap.name} ${
-              if template.tap.multiQueue then "yes" else "no"
-            } ;;
-          ''
-        ) templates
-      )}
-    esac
-    shift
     exec ${util-linux}/bin/unshare --mount --propagation private -- ${inMountNamespace} "$@"
   '';
 
@@ -250,11 +208,6 @@ callPackage ../../../lib/completion { } (writeShellApplication {
     )
     state_root="''${XDG_CACHE_HOME:-$HOME/.cache}/vm-run"
     storage_root="''${XDG_DATA_HOME:-$HOME/.local/share}/vm-run/storage"
-    declare -A hypervisors=(
-      ${lib.concatStrings (
-        lib.mapAttrsToList (name: t: "[${lib.escapeShellArg name}]=${t.hypervisor}\n") templates
-      )}
-    )
     ssh_proxy=${systemd}/lib/systemd/systemd-ssh-proxy
 
     die() { echo "vm-run: $*" >&2; exit 1; }
@@ -278,22 +231,14 @@ callPackage ../../../lib/completion { } (writeShellApplication {
     # ssh into instance dir $1, running the shell-quoted remote command $2.
     guest_ssh() {
       local dir=$1 remote=$2 tty=-T
-      local proxy
-      if [[ -d "$dir/auth" ]]; then
-        # systemd-ssh-proxy sends CONNECT to Cloud Hypervisor's Unix socket.
-        # Expand the path in the proxy shell so it stays a single argument.
-        proxy="$ssh_proxy vsock-mux/\"\$VM_RUN_SOCKET\" 22"
-      else
-        proxy="$ssh_proxy vsock/$(cat "$dir/cid") 22"
-      fi
       if [ -t 0 ] && [ -t 1 ]; then tty=-t; fi
       # -F /dev/null: no host ssh config, so no SendEnv, agent or forwarding.
       # The pty request carries TERM (RFC 4254 6.2), so it is set to a
       # common value rather than the host terminal's name.
-      VM_RUN_SOCKET="$dir/guest.vsock" TERM=xterm-256color ssh -F /dev/null "$tty" \
+      TERM=xterm-256color ssh -F /dev/null "$tty" \
         -i "$dir/key" -o IdentitiesOnly=yes \
         -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-        -o ProxyCommand="$proxy" -o ProxyUseFdpass=yes \
+        -o ProxyCommand="$ssh_proxy vsock/$(cat "$dir/cid") 22" -o ProxyUseFdpass=yes \
         ${guest.user}@vm "$remote"
     }
 
@@ -405,8 +350,6 @@ callPackage ../../../lib/completion { } (writeShellApplication {
         esac
       done
 
-      local hypervisor=''${hypervisors[$template]}
-
       # pasta forwards DNS to the host's first nameserver.
       local resolver
       resolver=$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)
@@ -436,10 +379,6 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       trap 'exit 130' INT TERM HUP
 
       ssh-keygen -q -t ed25519 -N "" -C "" -f "$dir/key"
-      if [[ $hypervisor == cloud-hypervisor ]]; then
-        mkdir "$dir/auth"
-        cp "$dir/key.pub" "$dir/auth/authorized_keys"
-      fi
 
       # Every run gets a seed directory; a template without seeds leaves
       # it empty, and its guest has no seed share to read it.
@@ -464,7 +403,7 @@ callPackage ../../../lib/completion { } (writeShellApplication {
         setsid pasta --config-net --quiet --no-map-gw \
           -t none -u none -T none -U none \
           --dns-forward ${guest.dns} --dns-host "$resolver" \
-          -- ${inNamespace} "$template" "$runner" \
+          -- ${inNamespace} "$runner" \
         > "$dir/console.log" 2>&1 &
       echo "$!" > "$dir/pid"
 

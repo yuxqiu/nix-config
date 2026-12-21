@@ -1,4 +1,5 @@
 # QEMU launch arguments and CPU policy for vm-run.
+{ inputs }:
 {
   config,
   lib,
@@ -9,8 +10,16 @@ let
   shares = config.vm-run.shares;
 in
 {
+  warnings =
+    lib.optional
+      (
+        !lib.hasInfix "QEMU hangs if memory is exactly 2GB" (
+          builtins.readFile (inputs.microvm + "/lib/runners/qemu.nix")
+        )
+      )
+      "_qemu.nix: upstream removed its exact-2-GiB warning; recheck issue #171 and remove the runtime memory guard and this warning when fixed.";
   microvm = {
-    hypervisor = lib.mkDefault "qemu";
+    hypervisor = "qemu";
     # Per-run QEMU arguments, from the environment vm-run sets: the
     # vsock device for SSH, the run's public key as a systemd
     # credential, the shares, the memory, the CPU model, and the CPU
@@ -18,7 +27,7 @@ in
     # later value). Devices are the virtio-mmio (`-device`)
     # variants on QEMU's `microvm` machine (x86_64), which has no
     # PCI bus, and PCI ones elsewhere (aarch64's `virt`).
-    extraArgsScript = lib.mkIf (config.microvm.hypervisor == "qemu") (
+    extraArgsScript =
       let
         bus = if config.microvm.qemu.machine == "microvm" then "device" else "pci";
         shareArgs = share: ''
@@ -58,12 +67,20 @@ in
         # file mapping (virtiofsd README, "Running"), of the run's
         # memory size.
         mem=''${VM_RUN_MEM:-${toString config.microvm.mem}M}
+        ${lib.optionalString (config.microvm.qemu.machine == "microvm") ''
+          # microvm.nix issue #171: at exactly 2 GiB, the initrd and ACPI
+          # tables can overlap. Runtime sizing bypasses its build-time warning.
+          case $mem in
+            2G|2048M)
+              echo "vm-run: exactly 2 GiB is affected by microvm.nix issue #171; choose another memory size" >&2
+              exit 1 ;;
+          esac
+        ''}
         args+=" -object memory-backend-memfd,id=vm-run-mem,share=on,size=$mem"
         args+=" -machine memory-backend=vm-run-mem -m $mem"
         if [ -n "$cpu" ]; then args+=" -cpu $cpu"; fi
         if [ -n "''${VM_RUN_CPUS:-}" ]; then args+=" -smp $VM_RUN_CPUS"; fi
         echo "$args"
-      ''}"
-    );
+      ''}";
   };
 }

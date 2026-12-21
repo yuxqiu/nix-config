@@ -160,30 +160,13 @@ agents and the commands they run. Each VM is discarded when its session ends.
   Guests share common defaults where possible to reveal less about the
   host. All use the hostname `nixos` and the machine ID derived from it.
   The launcher passes a fixed SMBIOS UUID, but the offline QEMU guest
-  on cedrus exposes no product UUID in sysfs. The Cloud Hypervisor
-  prototype exposes one. Networked guests use QEMU's default MAC address.
+  on cedrus exposes no product UUID in sysfs. Networked guests use QEMU's
+  default MAC address.
   Keeping these values stable helps preserve device-bound logins. Their
   combination can still identify this configuration.
 
   Each run gets a fresh SSH key pair for authentication and a random
   vsock CID so the launcher can address that VM.
-
-**Cloud Hypervisor experiment.** The separate test launcher uses the
-default CPU profile, which exposed the host CPU model in the cedrus KVM
-check. The retained passt comparator uses `passt` inside the filtered
-namespace to translate guest traffic into sockets. Its vhost-user connection
-maps guest RAM, so a compromised `passt` could read or change guest data.
-Use disposable data only. The offline agent storage checks use a separate
-directory and never mount existing agent logins.
-
-The experimental CH backend uses TAP. Before the UID drop, the launcher
-creates its owned interface, private addressing and forwarding/NAT rules
-inside the private network namespace. OUTPUT and FORWARD share one
-destination filter, INPUT drops TAP traffic except neighbor discovery,
-and return forwarding requires established/related connection state.
-The VMM still has no network administration capability. It removes inner passt's RAM mapping but sends
-guest Ethernet frames into the host kernel network stack. It is limited
-to disposable fixtures; installed templates still use QEMU.
 
 **Template storage:** the `agent` and `forge` templates share one storage
 directory on the host. It keeps the agents' logins, install IDs, history and
