@@ -4,12 +4,9 @@ let
 
     ## Session Start
 
-    Read in this exact order (skip any that don't exist):
-    1. `README.md`
-    2. `docs/HANDOFF.md`
-    3. latest entry in `docs/SESSION_LOG.md`
-    4. `docs/DECISIONS.md`
-    5. `docs/RUNBOOK.md`
+    Before working in a project, read `docs/HANDOFF.md` and the latest entry in `docs/SESSION_LOG.md` if they exist.
+    Read `README.md` and `docs/RUNBOOK.md` when the task touches what they cover.
+    Before making changes, scan the headings in `docs/DECISIONS.md` if it exists and read entries that may govern the task.
 
     ## During Work
 
@@ -43,8 +40,11 @@ let
     - Comments describe the current code: what it does and, when useful, why. No history ("it used to…", old values, before/after results); that goes in `docs/DECISIONS.md` or the commit message.
     - Write names and comments a reader understands without the conversation. Names say what a thing is in the domain; avoid vague ones (`Data`, `Info`, `Manager`, `Handled`).
     - Make illegal states unrepresentable: fields valid only together, or that exclude each other, go into one type.
+    - Keep state minimal: store only what can't be derived, and model a choice as one enum, not several booleans or an optional boolean.
+    - State lives with the code that decides with it. A type that holds another's state only to pass calls through is a layer: propose removing it, and pass the state where it is needed instead.
     - Keep decisions in plain code without I/O (inputs in, results or actions out) and keep the I/O layer thin, so the decisions can be tested directly.
     - Each rule lives in one place that every caller uses. When the same bug appears at several call sites, give the rule one home instead of patching each.
+    - Prefer one general API over one per case. Before adding a function, method or variant for a new case, check whether an existing one extends to cover it.
     - Prefer one consistent rule over special cases and exemptions.
     - Every constant has a known source (a spec, a measurement, a documented limit), stated next to it. A value found by trial and error (a sleep, padding, a loose tolerance) means the mechanism isn't understood yet: find it instead of tuning the number.
     - Don't add migration or backward-compatibility code unless the user confirms that existing data or users depend on the old behaviour.
@@ -70,23 +70,22 @@ let
 
     ## Karpathy Guidelines
 
-    Behavioral guidelines to reduce common LLM coding mistakes. These bias toward caution over speed. For trivial tasks, use judgment.
+    Behavioral guidelines to reduce common LLM coding mistakes. For trivial tasks, use judgment.
 
     ### 1. Think Before Coding
 
-    Don't assume. Don't hide confusion. Surface tradeoffs.
+    State your assumptions and the tradeoffs you see.
 
-    - State your assumptions explicitly. If uncertain, ask.
-    - If multiple interpretations exist, present them — don't pick silently.
+    - If a request has more than one reasonable reading, name them and ask which is meant rather than picking one silently.
+    - If missing information could materially change the scope or behavior, explain the uncertainty and ask. Resolve routine implementation details yourself.
     - If a simpler approach exists, say so. Push back when warranted.
-    - If something is unclear, stop. Name what's confusing. Ask.
 
     ### 2. Simplicity First
 
     Minimum code that solves the problem. Nothing speculative.
 
     - No features beyond what was asked.
-    - No abstractions for single-use code.
+    - No abstractions for single-use code. Generalize when a second real case appears, by extending what exists; don't build for cases that don't exist yet.
     - No "flexibility" or "configurability" that wasn't requested: a field, option or setting exists only if something reads it.
     - No error handling for impossible scenarios, or for inputs that can be built but never occur in practice. Ask where an input would come from before handling it.
     - If you write 200 lines and it could be 50, rewrite it.
@@ -122,11 +121,7 @@ let
     - "Fix the bug" → "Write a test that reproduces it, check that it fails without the fix, then make it pass"
     - "Refactor X" → "Ensure the tests pass before and after, unchanged (a test that must change means the behaviour changed: say so)"
 
-    For multi-step tasks, state a brief plan:
-
-    1. [Step] → verify: [check]
-    2. [Step] → verify: [check]
-    3. [Step] → verify: [check]
+    For multi-step tasks, name the check that shows each step worked.
 
     Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
   '';
