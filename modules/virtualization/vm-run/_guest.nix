@@ -24,19 +24,6 @@ let
   # Where the run's seed directory (vm-run.seeds) is mounted in the guest.
   seedMount = "/run/vm-run-seed";
 
-  # A guest's `vm-run.shares`, every one read through this check: a
-  # share's socket path exists only for virtiofs, and QEMU's arguments
-  # need it before NixOS would check an assertion.
-  virtiofsShares =
-    guestConfig:
-    map (
-      share:
-      if share.proto == "virtiofs" then
-        share
-      else
-        throw "vm-run.shares: share `${share.tag}` is not virtiofs; vm-run serves shares with virtiofsd only."
-    ) guestConfig.vm-run.shares;
-
   # Every guest: the per-run plumbing vm-run relies on, and nothing from
   # the host unless a template adds it (a share, a seed, storage).
   guestBase =
@@ -47,13 +34,12 @@ let
       ...
     }:
     let
-      shares = virtiofsShares config;
+      inherit (config.vm-run) shares;
       microvmShare = options.microvm.shares.type.nestedTypes.elemType;
     in
     {
       imports = [
         inputs.microvm.nixosModules.microvm
-        (import ./_qemu.nix { inherit inputs; })
         (import ./_storage.nix { inherit inputs guest; })
       ];
 
@@ -91,16 +77,29 @@ let
             )
           );
           default = [ ];
+          # Every reader gets the shares through this check: a share's
+          # socket path exists only for virtiofs, and the hypervisor's
+          # arguments need it before NixOS would check an assertion.
+          apply = map (
+            share:
+            if share.proto == "virtiofs" then
+              share
+            else
+              throw "vm-run.shares: share `${share.tag}` is not virtiofs; vm-run serves shares with virtiofsd only."
+          );
           description = ''
             Host directories the guest gets over virtiofs, each served by
             its own virtiofsd and mounted in the guest. `source` is read
-            by the shell that starts QEMU, so it may name vm-run's per-run
+            by the shell that starts the VM, so it may name vm-run's per-run
             variables ($VM_RUN_DIR, $VM_RUN_SEED, $VM_RUN_STORAGE).
           '';
         };
       };
 
       config = {
+        # The fixed values, for the host's backend module.
+        _module.args.vmRunGuest = guest;
+
         # The guest reuses this Home Manager configuration's package set
         # (the host's nixpkgs with its config and overlays, plus
         # Stylix's overlays), so most of its packages are the ones
@@ -129,8 +128,32 @@ let
           # Defaults overridden by vm-run --cpus/--mem at launch.
           vcpu = lib.mkDefault 2;
           mem = lib.mkDefault 4096;
-          # No control socket: a run ends by killing QEMU.
+          # No control socket: a run ends by killing the hypervisor.
           socket = null;
+          # One virtiofsd per share, started by microvm-run before the
+          # hypervisor, as the user it runs as, in its namespaces (so it
+          # sees the directories vm-run maps into `work`). vm-run's
+          # namespaces already confine it, so it starts no sandbox of its
+          # own. It exits when the hypervisor disconnects, and vm-run's stop
+          # kills it with the hypervisor's process group. Each socket is
+          # waited for (polled) before the hypervisor starts, as it connects
+          # at startup. --announce-submounts: the guest sees filesystems
+          # mounted inside a share (the directories vm-run maps into `work`)
+          # as separate ones, so their inode numbers do not collide. The
+          # flags follow microvm.nix's own virtiofsd-run script. Socket
+          # paths are relative, to the run directory, where microvm-run
+          # starts.
+          preStart = lib.concatMapStrings (share: ''
+            ${lib.getExe pkgs.virtiofsd} --socket-path=${share.socket} \
+              --shared-dir="${share.source}" --sandbox=none --cache=${share.cache} \
+              --announce-submounts ${lib.optionalString share.posixAcl "--posix-acl --xattr"} \
+              ${lib.optionalString share.readOnly "--readonly"} ${lib.escapeShellArgs share.extraArgs} &
+            pid=$!
+            until [ -S ${share.socket} ]; do
+              kill -0 "$pid" 2>/dev/null || { echo "vm-run: virtiofsd for ${share.tag} exited" >&2; exit 1; }
+              ${pkgs.coreutils}/bin/sleep 0.05
+            done
+          '') shares;
         };
 
         # The work share is always there (vm-run maps directories into
@@ -181,15 +204,6 @@ let
           '';
         };
 
-        # QEMU translates guest traffic to sockets in the filtered
-        # namespace. DNS goes through pasta's explicit forwarder.
-        microvm.interfaces = lib.mkIf config.vm-run.internet [
-          {
-            type = "user";
-            id = "net0";
-            inherit (guest) mac;
-          }
-        ];
         networking = {
           useNetworkd = true;
           useDHCP = false;
@@ -250,6 +264,6 @@ let
     };
 in
 {
-  inherit guest virtiofsShares;
+  inherit guest;
   module = guestBase;
 }

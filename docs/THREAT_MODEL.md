@@ -154,7 +154,7 @@ agents and the commands they run. Each VM is discarded when its session ends.
 - **Less fingerprinting and telemetry from agent tools.** The agents'
   telemetry settings are the same as on the host (Claude Code's telemetry
   and error reporting are off, and so are Codex's analytics). Guests use
-  the same user and UID. QEMU uses a common CPU model per host vendor. Agents
+  the same user and UID. QEMU uses the named CPU model the host sets. Agents
   have their own logins and install IDs, separate from the host's.
 
   Guests share common defaults where possible to reveal less about the

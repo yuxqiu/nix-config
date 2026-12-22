@@ -1,9 +1,12 @@
 # vm-run: throwaway microVMs built from templates (the launcher is
 # ./_launcher.nix).
 #
-# Each template in `programs.vm-run.templates` is a NixOS module added to the
-# guest base below and built into a microvm.nix runner. Templates live in
-# ./templates, one file each.
+# Each guest is NixOS modules built into microvm.nix's runner: the guest
+# base (./_guest.nix), the backend the host names (`programs.vm-run.backend`:
+# the hypervisor and its device policy, ./_backends/<name>.nix), the host's
+# own guest settings (`programs.vm-run.guest`, such as its named CPU) and a
+# template from `programs.vm-run.templates` (the workload, with no
+# hypervisor details). Templates live in ./templates, one file each.
 { inputs, ... }:
 {
   flake.modules.homeManager.vm-run =
@@ -17,56 +20,42 @@
       cfg = config.programs.vm-run;
 
       guestDefinition = import ./_guest.nix { inherit inputs pkgs; };
-      inherit (guestDefinition) guest virtiofsShares;
+      # Backend names: the files in ./_backends.
+      backends = map (lib.removeSuffix ".nix") (lib.attrNames (builtins.readDir ./_backends));
+      inherit (guestDefinition) guest;
 
       # What the launcher needs from a template: the program that starts its
-      # VM, its seed programs and its storage name.
+      # VM (microvm.nix's runner, which also starts its share servers), its
+      # seed programs and its storage name.
       launcherTemplate =
-        name: template:
+        _: template:
         let
           guestConfig =
             (inputs.nixpkgs.lib.nixosSystem {
               modules = [
                 guestDefinition.module
+                (import ./_backends/${cfg.backend}.nix { inherit inputs; })
+                cfg.guest
                 template
               ];
             }).config;
-          # One virtiofsd per share, as the user QEMU runs as, in QEMU's
-          # namespaces (so it sees the directories vm-run maps into `work`).
-          # vm-run's namespaces already confine it, so it starts no sandbox
-          # of its own. It exits when QEMU disconnects, and vm-run's stop
-          # kills it with QEMU's process group. Each socket is waited for
-          # (polled) before QEMU starts, as QEMU connects at startup.
-          # --announce-submounts: the guest sees filesystems mounted inside a
-          # share (the directories vm-run maps into `work`) as separate ones,
-          # so their inode numbers do not collide.
-          # The flags follow microvm.nix's own virtiofsd-run script.
-          # Socket paths are relative, to the run directory, where both
-          # virtiofsd and QEMU start.
-          startVirtiofsd = share: ''
-            ${lib.getExe pkgs.virtiofsd} --socket-path=${share.socket} \
-              --shared-dir="${share.source}" --sandbox=none --cache=${share.cache} \
-              --announce-submounts ${lib.optionalString share.posixAcl "--posix-acl --xattr"} \
-              ${lib.optionalString share.readOnly "--readonly"} ${lib.escapeShellArgs share.extraArgs} &
-            pid=$!
-            until [ -S ${share.socket} ]; do
-              kill -0 "$pid" 2>/dev/null || { echo "vm-run: virtiofsd for ${share.tag} exited" >&2; exit 1; }
-              sleep 0.05
-            done
-          '';
         in
         {
-          runner = pkgs.writeShellScript "vm-run-${name}-start" ''
-            set -eu
-            ${lib.concatMapStrings startVirtiofsd (virtiofsShares guestConfig)}
-            exec ${guestConfig.microvm.declaredRunner}/bin/microvm-run
-          '';
+          runner = "${guestConfig.microvm.declaredRunner}/bin/microvm-run";
           inherit (guestConfig.vm-run) seeds storage;
-
         };
     in
     {
       options.programs.vm-run = {
+        backend = lib.mkOption {
+          type = lib.types.enum backends;
+          description = "The hypervisor backend guests run on (./_backends/<name>.nix).";
+        };
+        guest = lib.mkOption {
+          type = lib.types.deferredModule;
+          default = { };
+          description = "NixOS settings this host adds to every guest, such as the named microvm.cpu its backend asks for.";
+        };
         templates = lib.mkOption {
           type = lib.types.attrsOf lib.types.deferredModule;
           description = "vm-run templates: NixOS modules added to the guest base, by template name.";
