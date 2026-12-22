@@ -194,6 +194,16 @@ other templates keep nothing.
   build scripts written there run on the host once the owner uses that
   directory on the host. Map a directory read-only unless the agent must
   write to it, and review what it wrote before running it on the host.
+- **A session started with `-A` can use the owner's SSH keys.** `vm-run -A`
+  or `vm-run attach -A` forwards the owner's agent to that one session (off
+  by default; the other sessions and vm-run's own connections never forward
+  it). While it lasts, any process in the guest, a hijacked agent included
+  (the guest user has passwordless sudo), can ask for a signature with any
+  key in the agent: logins to the owner's servers, pushes, signed commits.
+  No key material leaves the host (ssh_config(5), `ForwardAgent`).
+  - **What contains it:** sshure asks in the `vm-run` terminal before every
+    signature, naming the guest only by its per-run host key, not by what
+    the signature is for. A prompt the owner did not expect is answered no.
 - **Anything a guest can read can be sent out.** This includes mapped
   directories, the storage and, in `forge`, the host's store. The store is
   readable by every user on the host anyway.

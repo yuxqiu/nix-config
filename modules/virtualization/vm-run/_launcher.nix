@@ -1,9 +1,10 @@
 # vm-run: start a throwaway microVM from a template, run one command in it,
 # and discard the VM when the command exits.
 #
-#   vm-run <template> [-p DIR[:ro]]... [--cpus N] [--mem SIZE] [-- COMMAND...]
+#   vm-run <template> [-A] [-p DIR[:ro]]... [--cpus N] [--mem SIZE] [-- COMMAND...]
 #                                         run COMMAND (default: a login shell)
-#   vm-run attach <id> [-- COMMAND...]    another session in a running VM
+#   vm-run attach [-A] <id> [-- COMMAND...]
+#                                         another session in a running VM
 #   vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at <workMount>/NAME
 #   vm-run umount <id> NAME               unmap it
 #   vm-run ls                             VMs and their mapped directories
@@ -113,11 +114,13 @@ callPackage ../../../lib/completion { } (writeShellApplication {
 
     usage() {
       cat >&2 <<'EOF'
-    usage: vm-run <template> [-p DIR[:ro]]... [--cpus N] [--mem SIZE] [-- COMMAND...]
+    usage: vm-run <template> [-A] [-p DIR[:ro]]... [--cpus N] [--mem SIZE] [-- COMMAND...]
                                             run COMMAND (default: a login shell); each DIR
                                             appears at ${workMount}/<its name>, the session starts
-                                            in the first; SIZE as QEMU's -m takes it (8G)
-           vm-run attach <id> [-- COMMAND...]    another session in a running VM
+                                            in the first; SIZE as QEMU's -m takes it (8G);
+                                            -A forwards your SSH agent to this session
+           vm-run attach [-A] <id> [-- COMMAND...]
+                                            another session in a running VM
            vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at ${workMount}/NAME
            vm-run umount <id> NAME               unmap it
            vm-run ls                             VMs and their mapped directories
@@ -127,18 +130,32 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       exit "''${1:-1}"
     }
 
-    # ssh into instance dir $1, running the shell-quoted remote command $2.
+    # ssh into instance dir $1, running the shell-quoted remote command $2;
+    # further arguments are ssh options (`forward`, from agent_forwarding).
     guest_ssh() {
       local dir=$1 remote=$2 tty=-T
+      shift 2
       if [ -t 0 ] && [ -t 1 ]; then tty=-t; fi
-      # -F /dev/null: no host ssh config, so no SendEnv, agent or forwarding.
+      # -F /dev/null: no host ssh config, so no SendEnv, agent or forwarding
+      # unless the options ask for the agent.
       # The pty request carries TERM (RFC 4254 6.2), so it is set to a
       # common value rather than the host terminal's name.
       TERM=xterm-256color ssh -F /dev/null "$tty" \
         -i "$dir/key" -o IdentitiesOnly=yes \
         -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
         -o ProxyCommand="$ssh_proxy vsock/$(cat "$dir/cid") 22" -o ProxyUseFdpass=yes \
-        ${guest.user}@vm "$remote"
+        "$@" ${guest.user}@vm "$remote"
+    }
+
+    # -A: set the caller's `forward` to the ssh options that forward the
+    # caller's agent (SSH_AUTH_SOCK) to one session. Every process in the
+    # guest can then ask it to sign while the session lasts; the agent
+    # decides whether to (sshure asks in the terminal this runs in). Refused
+    # without an agent socket, so a session never starts silently without
+    # the agent it was asked to have.
+    agent_forwarding() {
+      [ -S "''${SSH_AUTH_SOCK:-}" ] || die "-A: no SSH agent socket (SSH_AUTH_SOCK)"
+      forward=(-o "ForwardAgent=$SSH_AUTH_SOCK")
     }
 
     # The remote command of instance dir $1, which the guest user's shell
@@ -207,10 +224,11 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       [ -n "$runner" ] || die "unknown template '$template' (have: ''${!runners[*]})"
 
       local cpus="" mem="" arg path mode name
-      local -a mounts=()
+      local -a mounts=() forward=()
       declare -A names=()
       while [ "$#" -gt 0 ]; do
         case $1 in
+          -A) agent_forwarding; shift ;;
           -p) [ "$#" -ge 2 ] || usage; arg=$2; shift 2
             mode=rw
             if [[ $arg == *:ro ]]; then mode=ro; arg=''${arg%:ro}; fi
@@ -322,16 +340,21 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       fi
 
       local status=0
-      guest_ssh "$dir" "$(remote_command "$dir" "$@")" || status=$?
+      guest_ssh "$dir" "$(remote_command "$dir" "$@")" "''${forward[@]}" || status=$?
       exit "$status"
     }
 
     cmd_attach() {
+      local -a forward=()
+      if [ "''${1:-}" = -A ]; then
+        agent_forwarding
+        shift
+      fi
       [ "$#" -ge 1 ] || usage
       local dir; dir=$(instance_dir "$1"); shift
       instance_alive "$dir" || die "VM '$(basename "$dir")' is not running"
       if [ "''${1:-}" = "--" ]; then shift; fi
-      guest_ssh "$dir" "$(remote_command "$dir" "$@")"
+      guest_ssh "$dir" "$(remote_command "$dir" "$@")" "''${forward[@]}"
     }
 
     cmd_mount() {
@@ -440,7 +463,10 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       fi
       case ''${w[0]} in
         attach)
-          if [ "$i" -eq 1 ]; then complete_ids running; fi ;;
+          local first=1
+          if [ "''${w[1]}" = -A ]; then first=2; fi
+          if [ "$i" -eq 1 ]; then printf '%s\t%s\n' -A "forward your SSH agent"; fi
+          if [ "$i" -eq "$first" ]; then complete_ids running; fi ;;
         stop)
           if [ "$i" -eq 1 ]; then complete_ids all; fi ;;
         mount)
@@ -465,6 +491,7 @@ callPackage ../../../lib/completion { } (writeShellApplication {
             -p) echo @dirs ;;
             --cpus|--mem) ;;
             *) printf '%s\t%s\n' \
+                 -A "forward your SSH agent" \
                  -p "map a directory (DIR or DIR:ro)" \
                  --cpus "number of vCPUs" \
                  --mem "memory, e.g. 8G" \
