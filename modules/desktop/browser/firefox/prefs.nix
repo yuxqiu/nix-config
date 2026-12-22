@@ -182,6 +182,11 @@
       "widget.gtk.rounded-bottom-corners.enabled" = true;
       "browser.toolbars.bookmarks.showOtherBookmarks" = false;
       "browser.toolbars.bookmarks.visibility" = "never";
+      # The floating address bar (css/chrome/search.css) is styled on
+      # #urlbar[popover-open], set while the results are open. Without this,
+      # an IME composition starting closes the results (UrlbarInputBase.mjs,
+      # _on_compositionstart), so the bar drops back into the toolbar.
+      "browser.urlbar.keepPanelOpenDuringImeComposition" = true;
 
       # vertical bar by default
       "sidebar.revamp" = true;
