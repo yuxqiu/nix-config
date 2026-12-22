@@ -25,17 +25,6 @@
       # tailscale0 ahead of the NixOS firewall, so no port is opened here.
       # 7297 is Rex's default port: a client given a bare hostname tries it.
       extraListen = [ "tailnet://:7297" ];
-      # Git config for everything run in Rex terminals, layered over the
-      # user's own via GIT_CONFIG_* (highest precedence short of `-c`).
-      # Commits made there, often by agents, are left unsigned for the user
-      # to re-sign on review.
-      environment = {
-        GIT_CONFIG_COUNT = "2";
-        GIT_CONFIG_KEY_0 = "commit.gpgSign";
-        GIT_CONFIG_VALUE_0 = "false";
-        GIT_CONFIG_KEY_1 = "tag.gpgSign";
-        GIT_CONFIG_VALUE_1 = "false";
-      };
     };
   };
 }

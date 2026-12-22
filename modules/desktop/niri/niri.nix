@@ -45,7 +45,7 @@
   # asks for a secret and its prompt takes the password.
   flake.modules.nixos.niri = {
     programs.niri.enable = true;
-    # gnome-keyring brings gcr's SSH agent along; Home Manager's ssh-agent
+    # gnome-keyring brings gcr's SSH agent along; sshure
     # (flake.modules.homeManager.ssh-agent) is the one SSH_AUTH_SOCK names.
     services.gnome.gcr-ssh-agent.enable = false;
   };

@@ -127,7 +127,7 @@ let
   lib-sh = ''
     ${useKeyFile}
     # Every ssh/scp below shares one authenticated connection per host, so
-    # a confirming agent (ssh-agent-ac) asks once instead of per command.
+    # a confirming agent (sshure) asks once instead of per command.
     ssh_ctl_dir="$(mktemp -d)"
     ssh_opts=(-o ControlMaster=auto -o "ControlPath=$ssh_ctl_dir/%C" -o ControlPersist=yes)
     # Remote arguments are quoted with printf %q, so expanding them on

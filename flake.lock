@@ -142,11 +142,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797832601,
-        "narHash": "sha256-jZE5TmL8EsuYONOxAQjE9bVflKX9ySnhHz1eUU7rO94=",
+        "lastModified": 1797865078,
+        "narHash": "sha256-fbd+bqyBd9cVCerjRb4LUGooFZ+ceTDk8Bxr7EMvIYI=",
         "owner": "duxlabs-dev",
         "repo": "dux-greeter",
-        "rev": "5fb2cfd675f5d12b5ada7cbf803b01b0043d5f6f",
+        "rev": "902baa6761781b48f737c485493f8b2e64d7260d",
         "type": "github"
       },
       "original": {
@@ -174,11 +174,11 @@
     "dank-qml-common_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1797621214,
-        "narHash": "sha256-83b/9FNZjseoJp8Ova+v8dOrYs/T1B1F62QPe3VaFnE=",
+        "lastModified": 1797892717,
+        "narHash": "sha256-Bq7CQ/SOLn3NYOmZ7w4a/RM7SFsgnd8y/wU+Ck82pyg=",
         "owner": "duxlabs-dev",
         "repo": "dux-qml-common",
-        "rev": "e34fbea8972dfa64049ffc4cfd009d94cde0ee9e",
+        "rev": "a9d9a33ffddbfedf51f8715622a022bd0746df4c",
         "type": "github"
       },
       "original": {
@@ -237,11 +237,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797832590,
-        "narHash": "sha256-L8S343xtairngFipdJf/Xjp/0kGvxFGWLYY/BZtPZ9g=",
+        "lastModified": 1797893903,
+        "narHash": "sha256-HgI3ieNBWJsTVjV1i9eyEFHq3U3LOqWfHebNWkPeOdM=",
         "owner": "duxlabs-dev",
         "repo": "dux-shell",
-        "rev": "e8b7204a3f3feca8d4838b1b31e37f91d40c79ce",
+        "rev": "e6212df464a3b73dd88204e52abd97c9c3bad402",
         "type": "github"
       },
       "original": {
@@ -257,11 +257,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797822713,
-        "narHash": "sha256-cXghzx5ypEeNakBXutO9Yi1xjY70L//scymu/EYjltY=",
+        "lastModified": 1797863032,
+        "narHash": "sha256-4zRZBvEXskLWet+zbr4OIg0uc9g0PiDzoDYCUO67KSA=",
         "owner": "duxlabs-dev",
         "repo": "dux-plugin-registry",
-        "rev": "337ed603bfc881ae7a192a74934fd59dc9b1c8bd",
+        "rev": "154e35cdaf701858f8fd746d87b00e8aa58263f3",
         "type": "github"
       },
       "original": {
@@ -399,26 +399,6 @@
         "type": "github"
       }
     },
-    "flake-utils_2": {
-      "inputs": {
-        "systems": [
-          "systems"
-        ]
-      },
-      "locked": {
-        "lastModified": 1731533236,
-        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
-        "owner": "numtide",
-        "repo": "flake-utils",
-        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "numtide",
-        "repo": "flake-utils",
-        "type": "github"
-      }
-    },
     "fromYaml": {
       "flake": false,
       "locked": {
@@ -482,11 +462,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797815796,
-        "narHash": "sha256-DVhh6FBWhNCP/NzgtHKktI8FXm163JDjpX1DCwShFcg=",
+        "lastModified": 1797895189,
+        "narHash": "sha256-2V/4Rjnoj03zHPd8u4Y1iREXmCli9cF/SktcbP6Ge4I=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "1292bd7ad19090ec8257dbbc5ad5eda19e065f0a",
+        "rev": "85679df5b9599b65f9585b2cd0a763839bc3b5e5",
         "type": "github"
       },
       "original": {
@@ -545,11 +525,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797827212,
-        "narHash": "sha256-kH3yOaAsoMD9OuveGpuv0q1bkbr73Rfu18eJtKN04ws=",
+        "lastModified": 1797898915,
+        "narHash": "sha256-YD9HaADj+mkrpIaaBF4FgSRmPhtlxMObSt8bbmYMibE=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "0514d242fe44cc40c30fc344e2084b05e8ec04fc",
+        "rev": "7c8c502dcc5c756d9d64bf944f2ba0b5beb1828b",
         "type": "github"
       },
       "original": {
@@ -581,11 +561,11 @@
     },
     "multiverse": {
       "locked": {
-        "lastModified": 1797752410,
-        "narHash": "sha256-fo3aaiFlMEY+gp83VdFXmWP0zmbR/PSaceMTKDtEW7A=",
+        "lastModified": 1797856788,
+        "narHash": "sha256-qqKKVBGjz3SvOA9GcqpHt3HRB57v5AtgsoBoTslFlM4=",
         "owner": "fzakaria",
         "repo": "nixpkgs-multiverse",
-        "rev": "ef55c0349742178e95e0aa988fc677c4dd5fab01",
+        "rev": "e221c9d1add4e37ae80ab703786e378c97434663",
         "type": "github"
       },
       "original": {
@@ -904,7 +884,7 @@
         "rex": "rex",
         "rust-overlay": "rust-overlay",
         "sops-nix": "sops-nix",
-        "ssh-agent-ac": "ssh-agent-ac",
+        "sshure": "sshure",
         "stylix": "stylix",
         "systems": "systems"
       }
@@ -916,11 +896,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797752985,
-        "narHash": "sha256-7OztTGEjvu6ZBxzPvShvTuGO+hN85R8HHRMrDNWEkFQ=",
+        "lastModified": 1797842411,
+        "narHash": "sha256-8nGcDiriZBI7ROvf+UuLGXMeDtNvRxAADfAHt90TKMo=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "61811966f23788444354669db4eaaa843e5a45fb",
+        "rev": "eb3ba250edb172dd250eb0665c8e46b39f6a7e8d",
         "type": "github"
       },
       "original": {
@@ -965,25 +945,30 @@
         "url": "https://spectrum-os.org/git/spectrum"
       }
     },
-    "ssh-agent-ac": {
+    "sshure": {
       "inputs": {
-        "flake-utils": "flake-utils_2",
+        "home-manager": [
+          "home-manager"
+        ],
         "nixpkgs": [
           "nixpkgs"
+        ],
+        "rust-overlay": [
+          "rust-overlay"
         ]
       },
       "locked": {
-        "lastModified": 1775100674,
-        "narHash": "sha256-ebwieb25QOVf8bA/XFX5axMufNbXrbUJfoNR/YfTfPY=",
+        "lastModified": 1797956483,
+        "narHash": "sha256-H5uwP8YBx5ewyqXLTiQkt+xEa0h/nb4INygTmVS+JE4=",
         "owner": "yuxqiu",
-        "repo": "ssh-agent-ac",
-        "rev": "5083b8774bd6e9a55803c3c0439c30edfcb3797f",
+        "repo": "sshure",
+        "rev": "aea8009a724f9ab0aa538a3eb0f382590c960e4c",
         "type": "github"
       },
       "original": {
         "owner": "yuxqiu",
-        "ref": "v0.2.0",
-        "repo": "ssh-agent-ac",
+        "ref": "v0.1.5",
+        "repo": "sshure",
         "type": "github"
       }
     },

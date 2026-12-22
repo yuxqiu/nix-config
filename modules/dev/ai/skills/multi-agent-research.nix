@@ -6,8 +6,8 @@
       src = pkgs.fetchFromGitHub {
         owner = "google-gemini";
         repo = "demolab";
-        rev = "482f4ef68d6faf4daca4443aca7a63d073f8f21d"; # follow:branch main
-        hash = "sha256-hRMokgnK0Rc4tOd6svUKFUVsEtyTN2vALrquFUvkj2A=";
+        rev = "5fea8df7114d443f147665f2c9917889361c1444"; # follow:branch main
+        hash = "sha256-YMnrsrv11vDTfFt4iJMU1oNl4guOjMq2QzAlSBjRdoo=";
       };
       multi-agent-research = pkgs.stdenvNoCC.mkDerivation {
         pname = "multi-agent-research";

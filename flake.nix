@@ -28,10 +28,11 @@
       inputs.flake-parts.follows = "flake-parts";
       inputs.systems.follows = "systems";
     };
-    ssh-agent-ac = {
-      url = "github:yuxqiu/ssh-agent-ac?ref=v0.2.0";
+    sshure = {
+      url = "github:yuxqiu/sshure?ref=v0.1.5";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.flake-utils.inputs.systems.follows = "systems";
+      inputs.rust-overlay.follows = "rust-overlay";
+      inputs.home-manager.follows = "home-manager";
     };
     sops-nix = {
       url = "github:Mic92/sops-nix";
