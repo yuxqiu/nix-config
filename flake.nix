@@ -98,7 +98,7 @@
       inputs.flake-utils.inputs.systems.follows = "systems";
     };
     nogon = {
-      url = "github:asciimoo/nogon?ref=v0.22.0";
+      url = "github:asciimoo/nogon?ref=v0.23.0";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
     };
@@ -114,7 +114,7 @@
       inputs.rust-overlay.follows = "rust-overlay";
     };
     lig = {
-      url = "github:KevenGoncalves/lig?ref=v1.4.11";
+      url = "github:KevenGoncalves/lig?ref=v1.4.12";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     headup = {
