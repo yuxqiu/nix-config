@@ -63,7 +63,7 @@
   config.flake.nixosConfigurations =
     let
       # A file of host `name`; packages/os/_lib/host.sh (host_files) names
-      # the same secrets and hardware files for os-install and os-bootstrap.
+      # the same secrets and hardware files for the os-* tools.
       hostFile = name: file: ../profiles/hosts + "/${name}/${file}";
     in
     lib.mapAttrs (

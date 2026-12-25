@@ -81,7 +81,8 @@ Arguments after the host go to `nh os switch`, for example
 ## Setting up a machine
 
 Adding a host, creating its secrets and installing it, remotely with
-`os-install` or locally with `os-bootstrap`:
+`os-install`, onto a removable disk with `os-flash`, or locally with
+`os-bootstrap`:
 [docs/setup.md](docs/setup.md).
 
 ## Hosts
@@ -89,3 +90,5 @@ Adding a host, creating its secrets and installing it, remotely with
 - `cedrus`: desktop, root on tmpfs. See [docs/cedrus.md](docs/cedrus.md).
 - `dracaena`: headless server for coding agents, root on tmpfs. See
   [docs/dracaena.md](docs/dracaena.md).
+- `ficus`: Raspberry Pi 4B at home, Tailscale exit node, root on tmpfs.
+  See [docs/ficus.md](docs/ficus.md).

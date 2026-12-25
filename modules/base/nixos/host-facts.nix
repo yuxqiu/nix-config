@@ -1,8 +1,13 @@
 {
-  # What os-install and os-bootstrap need to know about a host, in one value
+  # What os-install, os-bootstrap and os-flash need to know about a host, in one value
   # they read with a single `nix eval --json`.
   flake.modules.nixos.base =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       # The root is wiped at boot (modules/base/ephemeral-root.nix), which
       # declares persistence.storage and persistence.keptPaths.
@@ -14,7 +19,7 @@
       options.hostFacts = lib.mkOption {
         type = lib.types.attrs;
         readOnly = true;
-        description = "Facts about the host read by os-install and os-bootstrap.";
+        description = "Facts about the host read by the os-* install tools.";
         default = {
           # Where the running host reads its age key. With an ephemeral root
           # its directory is kept: the file itself is at the same path under
@@ -45,6 +50,12 @@
           secretsNeededForUsers = lib.attrNames (
             lib.filterAttrs (_: s: s.neededForUsers) config.sops.secrets
           );
+          # The disks a disko layout describes, by name (disko-install maps each
+          # to a device for os-flash); empty for a host without one.
+          diskoDisks = lib.attrNames (config.disko.devices.disk or { });
+          # The platform the host runs, to tell whether installing it needs
+          # emulation here.
+          inherit (pkgs.stdenv.hostPlatform) system;
         };
       };
     };

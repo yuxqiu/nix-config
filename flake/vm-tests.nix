@@ -25,6 +25,23 @@
         inherit pkgs;
         inherit (inputs.disko.nixosModules) disko;
       };
+      checks.ficus-disko = import ../tests/ficus-disko.nix {
+        inherit pkgs;
+        inherit (inputs.disko.nixosModules) disko;
+      };
+      # ficus/console.nix is imported as a file: its flake module is part
+      # of `nixos.ficus`, which brings the whole host along.
+      checks.ficus-console = import ../tests/ficus-console.nix {
+        inherit pkgs;
+        nixosConsole = (import ../profiles/hosts/ficus/console.nix).flake.modules.nixos.ficus;
+      };
+      checks.sshd = import ../tests/sshd.nix {
+        inherit pkgs;
+        nixosEphemeralRoot = config.flake.modules.nixos.ephemeral-root;
+        nixosBase = config.flake.modules.nixos.base;
+        genericBase = config.flake.modules.generic.base;
+        nixosSshd = config.flake.modules.nixos.sshd;
+      };
       checks.ephemeral-root = import ../tests/ephemeral-root.nix {
         inherit pkgs;
         nixosEphemeralRoot = config.flake.modules.nixos.ephemeral-root;

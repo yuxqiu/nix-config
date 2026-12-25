@@ -1,4 +1,5 @@
-# Shared by os-install and os-bootstrap, prepended to each script's text.
+# Shared by the os-* tools that give a host its age key (make_key,
+# grant_host_key), prepended to each script's text.
 # Run from the flake root; `nix` comes from PATH, the system's Nix, matching
 # its daemon. Needs jq, yq (yq-go), grep, age and sops-update-key on PATH.
 
@@ -16,6 +17,7 @@ host_files() {
   # import-tree skips paths containing "/_", so the raw NixOS module that
   # nixos-generate-config writes doesn't break the flake;
   # flake/nixos.nix imports it into the host.
+  # shellcheck disable=SC2034 # not every tool that includes this file reads it
   hardware="$dir/_hardware-configuration.nix"
   [ -d "$dir" ] || die "no $dir; run from the flake root after creating the host"
   [ -f "$secrets" ] || die "no $secrets; create it with: sops-update admin $secrets"
@@ -83,4 +85,33 @@ make_key() {
   # shellcheck disable=SC2016
   "$@" sh -c 'umask 077 && "$1" -pq -o "$2" 2>/dev/null' sh "$(command -v age-keygen)" "$key"
   write_key_pub "$key" "$@"
+}
+
+# require_user_secrets: stops if $secrets lacks a secret the host needs
+# before users exist (missing_user_secrets).
+require_user_secrets() {
+  local missing_secrets
+  mapfile -t missing_secrets < <(missing_user_secrets)
+  [ "${#missing_secrets[@]}" -eq 0 ] ||
+    die "$secrets lacks secrets $host needs before users exist, so those users would have no password: ${missing_secrets[*]}; add them with: sops-update admin $secrets"
+}
+
+# grant_new_host_key <work> <key>: gives the new host key <key> access to
+# $secrets, after copying .sops.yaml and $secrets to <work>/backup for
+# restore_sops_files.
+grant_new_host_key() {
+  install -d -m 700 "$1/backup"
+  cp .sops.yaml "$1/backup/.sops.yaml"
+  cp "$secrets" "$1/backup/secrets.yaml"
+  grant_host_key "$2"
+}
+
+# restore_sops_files <work> <what>: puts back the files grant_new_host_key
+# copied to <work>/backup, if it ran; <what> names the step that did not
+# finish.
+restore_sops_files() {
+  [ -f "$1/backup/.sops.yaml" ] || return 0
+  cp "$1/backup/.sops.yaml" .sops.yaml
+  cp "$1/backup/secrets.yaml" "$secrets"
+  echo "$2 did not finish; restored .sops.yaml and $secrets" >&2
 }

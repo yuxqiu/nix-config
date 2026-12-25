@@ -137,8 +137,7 @@ callPackage ../../lib/completion { } (writeShellApplication {
       # Checked before nixos-anywhere wipes the target, not after.
       host_files "$host"
       load_host_facts "$host"
-      mapfile -t missing_secrets < <(missing_user_secrets)
-      [ "''${#missing_secrets[@]}" -eq 0 ] || die "$secrets lacks secrets $host needs before users exist, so those users would have no password: ''${missing_secrets[*]}; add them with: sops-update admin $secrets"
+      require_user_secrets
       # A system that fails to evaluate fails here rather than after
       # nixos-anywhere has wiped the target. Without the hardware file it is
       # generated on the target first, so the system can only be evaluated then.
@@ -161,11 +160,7 @@ callPackage ../../lib/completion { } (writeShellApplication {
           echo "once the new system is installed and mounted at /mnt, restore it with:" >&2
           echo "  ssh $target \"tar -C /mnt$storage --numeric-owner --same-owner --xattrs --acls -xpf -\" < $kept_archive" >&2
         fi
-        if [ -z "$installed" ] && [ -f "$work/backup/.sops.yaml" ]; then
-          cp "$work/backup/.sops.yaml" .sops.yaml
-          cp "$work/backup/secrets.yaml" "$secrets"
-          echo "Install did not finish; restored .sops.yaml and $secrets" >&2
-        fi
+        [ -n "$installed" ] || restore_sops_files "$work" Install
         rm -rf "$work"
       }
       trap cleanup EXIT
@@ -216,11 +211,8 @@ callPackage ../../lib/completion { } (writeShellApplication {
         # sops-update-key reads the recipient from the key's .pub.
         make_key "$key"
 
-        install -d -m 700 "$work/backup"
-        cp .sops.yaml "$work/backup/.sops.yaml"
-        cp "$secrets" "$work/backup/secrets.yaml"
         # A reinstall wipes the machine and its old key.
-        grant_host_key "$key"
+        grant_new_host_key "$work" "$key"
         anywhere=(--extra-files "$root")
       fi
 

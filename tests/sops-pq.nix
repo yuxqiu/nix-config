@@ -1,7 +1,9 @@
 # VM test for post-quantum sops: the host makes its own age key at first
 # activation, and sops-update/sops-update-key/os-install give it access to its
-# secrets. Proton Pass and nixos-anywhere are replaced by fakes that record
-# how they were called, so the test runs offline.
+# secrets; os-flash makes, grants and copies a host's key when it writes the
+# host onto a removable disk. Proton Pass, nixos-anywhere and disko-install
+# are replaced by fakes that record how they were called, so the test runs
+# offline.
 {
   pkgs,
   nixosSops,
@@ -62,6 +64,57 @@ let
     esac
   '';
 
+  # disko-install as os-flash runs it (as root, through sudo): records its
+  # arguments, mounts a tmpfs at its mount point as disko does for a layout
+  # with a tmpfs /, copies each --extra-files source there as the real one
+  # does (`cp -ar`), writes a file there as nixos-install does for /etc, keeps
+  # a copy of the result in /tmp/flashed, then unmounts the mount point and
+  # removes it (the real one's cleanupMountPoint). With /tmp/fail-flash it
+  # fails before that cleanup, leaving the mount behind.
+  fakeDisko = pkgs.writeShellScriptBin "disko-install" ''
+    set -eu
+    printf '%s\n' "$@" > /tmp/disko-install-args
+    rm -rf /tmp/flashed
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --mount-point)
+          mountPoint=$2
+          mount -t tmpfs fake-disko "$mountPoint"
+          shift
+          ;;
+        --extra-files)
+          mkdir -p "$mountPoint/$(dirname "$3")"
+          cp -ar "$2" "$mountPoint/$3"
+          shift 2
+          ;;
+      esac
+      shift
+    done
+    # nixos-install's rule (nixos-install.sh): every directory from the
+    # mount point up lets others read and enter it.
+    dir=$(realpath "$mountPoint")
+    while [ "$dir" != / ]; do
+      mode=$(stat -c %a "$dir")
+      if [ "''${mode: -1}" -lt 5 ]; then
+        echo "path $dir should have permissions 755, but had permissions $mode" >&2
+        exit 1
+      fi
+      dir=$(dirname "$dir")
+    done
+    mkdir -p "$mountPoint/etc"
+    touch "$mountPoint/etc/written-by-install"
+    cp -a "$mountPoint" /tmp/flashed
+    [ ! -e /tmp/fail-flash ]
+    if mountpoint -q "$mountPoint"; then
+      umount -R "$mountPoint"
+    fi
+    rmdir "$mountPoint"
+  '';
+  os-flash = pkgs.callPackage ../packages/os/os-flash.nix {
+    disko = fakeDisko;
+    inherit sops-tools;
+  };
+
   os-install = pkgs.callPackage ../packages/os/os-install.nix {
     nixos-anywhere = fakeNixosAnywhere;
     # The fake ssh, with the real ssh-keygen.
@@ -90,6 +143,7 @@ pkgs.testers.runNixOSTest {
     environment.systemPackages = [
       sops-tools
       os-install
+      os-flash
       pkgs.age
       pkgs.sops
       pkgs.git
@@ -100,6 +154,18 @@ pkgs.testers.runNixOSTest {
       StrictHostKeyChecking no
       UserKnownHostsFile /dev/null
     '';
+    # Disks for os-flash: a USB stick (/dev/sda) it may write, and a virtio
+    # disk (/dev/vdb) it must refuse. The stick is QEMU's null block driver
+    # (reads zeros, ignores writes): the fake disko-install never writes it.
+    virtualisation.emptyDiskImages = [ 64 ];
+    # Emulation without the F flag, which os-flash refuses for an aarch64
+    # host (it cannot run inside the new root).
+    boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+    virtualisation.qemu.options = [
+      "-device qemu-xhci,id=xhci"
+      "-blockdev driver=null-co,node-name=stick,size=1073741824"
+      "-device usb-storage,bus=xhci.0,drive=stick"
+    ];
   };
 
   testScript = ''
@@ -200,7 +266,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("refusals leave .sops.yaml unchanged"):
         before = sops_yaml()
-        admin.succeed("age-keygen -o /root/classic.txt && age-keygen -pq -o /root/stranger.txt")
+        # age 1.4 makes post-quantum keys by default; -pq=false makes a classic one.
+        admin.succeed("age-keygen -pq=false -o /root/classic.txt && age-keygen -pq -o /root/stranger.txt")
         admin.succeed("touch /root/repo/secrets/none.yaml")
         for cmd, why in [
             (f"add admin {hostkey} secrets/host.yaml", "already in the rule"),
@@ -423,5 +490,88 @@ pkgs.testers.runNixOSTest {
         admin.succeed(os_install(""))
         admin.succeed("grep -q '^AGE-SECRET-KEY-PQ-1' /tmp/extra-files/persist${keyFile}")
         admin.fail("test -e /tmp/extra-files${keyFile}")
+
+    def os_flash(disk, answer="sda"):
+        return f"cd /root/flake && echo {answer} | PATH=/root/fakebin:$PATH os-flash newhost {disk}"
+
+    def recipients_in_flake():
+        return int(admin.succeed("cd /root/flake && yq '.sops.age | length' profiles/hosts/newhost/secrets/newhost.yaml"))
+
+    with subtest("os-flash: completion offers hosts, then the USB stick but not the virtio disk"):
+        out = admin.succeed("cd /root/flake && os-flash __complete \"\"")
+        assert "newhost\t" in out, out
+        out = admin.succeed("cd /root/flake && os-flash __complete newhost \"\"")
+        assert out.startswith("/dev/sda\t"), out
+        assert "/dev/vdb" not in out, out
+
+    with subtest("os-flash: refusals change nothing"):
+        admin.succeed("rm -f /tmp/disko-install-args")
+        admin.succeed("cp ${hostFactsFile} /root/host-facts.json")
+        before = flake_state()
+        for disk, answer, why in [
+            ("/dev/nonexistent", "x", "does not exist"),
+            ("/etc/hostname", "x", "not a block device"),
+            ("/dev/vdb", "vdb", "neither a USB disk nor an SD/MMC card"),
+            ("/dev/sda", "sdb", "the answer was not sda"),
+        ]:
+            out = admin.fail(os_flash(disk, answer) + " 2>&1")
+            assert why in out, out
+        for facts, why in [
+            (".diskoDisks = [\"a\", \"b\"]", "exactly one disk"),
+            (".secretsNeededForUsers = [\"alice-password\"]", "no password"),
+            (".system = \"riscv64-linux\"", "no binfmt_misc emulation"),
+            (".system = \"aarch64-linux\"", "not registered with the F flag"),
+        ]:
+            admin.succeed(f"jq '{facts}' ${hostFactsFile} > /root/host-facts.json")
+            out = admin.fail(os_flash("/dev/sda") + " 2>&1")
+            assert why in out, out
+        admin.succeed("cp ${hostFactsFile} /root/host-facts.json")
+        admin.fail("test -e /tmp/disko-install-args")
+        assert flake_state() == before, ".sops.yaml or the secrets changed"
+        admin.succeed("test -z \"$(ls /dev/shm | grep os-flash)\"")
+
+    with subtest("os-flash: a failed flash restores .sops.yaml and the secrets"):
+        before = flake_state()
+        admin.succeed("touch /tmp/fail-flash")
+        out = admin.fail(os_flash("/dev/sda") + " 2>&1")
+        assert "restored .sops.yaml" in out, out
+        # The install root, left mounted by the failed install, is unmounted.
+        admin.fail("findmnt -n -S fake-disko")
+        admin.succeed("rm /tmp/fail-flash")
+        assert flake_state() == before, "flake files changed by a failed flash"
+        admin.succeed("test -z \"$(ls /dev/shm | grep os-flash)\"")
+        pass_clean()
+
+    with subtest("os-flash: the host key is made here, granted in place of the old one, and copied onto the disk"):
+        out = admin.succeed(os_flash("/dev/sda"))
+        args = admin.succeed("cat /tmp/disko-install-args").splitlines()
+        assert args[:5] == ["--flake", "path:/nix/store/fake-flake#newhost", "--disk", "sd", "/dev/sda"], args
+        assert args[5] == "--mount-point" and args[6].startswith("/dev/shm/os-flash-root."), args
+        assert args[7] == "--extra-files" and args[8].startswith("/dev/shm/os-flash.") and args[8].endswith("/var/lib/sops-nix"), args
+        assert args[9:] == ["/var/lib/sops-nix"], args
+        # The install root was a tmpfs: what the install wrote there is gone.
+        admin.succeed("test -e /tmp/flashed/etc/written-by-install")
+        admin.fail("findmnt -n -S fake-disko")
+        flashed = "/tmp/flashed${keyFile}"
+        admin.succeed(f"test \"$(stat -c %a:%U {flashed})\" = 600:root")
+        admin.succeed("test \"$(stat -c %a:%U /tmp/flashed/var/lib/sops-nix)\" = 755:root")
+        admin.succeed(f"grep -q '^AGE-SECRET-KEY-PQ-1' {flashed}")
+        pub = admin.succeed(f"age-keygen -y {flashed}").strip()
+        assert pub == admin.succeed(f"cat {flashed}.pub").strip(), "stale .pub"
+        assert pub in admin.succeed("cat /root/flake/.sops.yaml"), "key not granted"
+        # The admin key and the new host key; the previous host key is gone.
+        assert recipients_in_flake() == 2, recipients_in_flake()
+        admin.succeed(f"cd /root/flake && SOPS_AGE_KEY_FILE={flashed} sops -d profiles/hosts/newhost/secrets/newhost.yaml | grep -q hello")
+        admin.succeed("test -z \"$(ls /dev/shm | grep os-flash)\"")
+        assert "Commit .sops.yaml" in out, out
+        pass_clean()
+
+    with subtest("os-flash: on a host with an ephemeral root the key goes on the storage"):
+        admin.succeed("jq '.storage = {mountPoint: \"/persist\", fileSystem: null}' ${hostFactsFile} > /root/host-facts.json")
+        admin.succeed(os_flash("/dev/sda"))
+        args = admin.succeed("cat /tmp/disko-install-args").splitlines()
+        assert args[9:] == ["/persist/var/lib/sops-nix"], args
+        admin.succeed("grep -q '^AGE-SECRET-KEY-PQ-1' /tmp/flashed/persist${keyFile}")
+        admin.fail("test -e /tmp/flashed${keyFile}")
   '';
 }

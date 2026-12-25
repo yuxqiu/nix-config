@@ -84,6 +84,7 @@
         inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.os-switch
         inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.os-spec
         inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.os-install
+        inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.os-flash
         hm-news
       ];
     };

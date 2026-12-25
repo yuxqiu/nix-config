@@ -44,8 +44,8 @@ modules list in `persistence` survive a reboot
 `nixos.ephemeral-root` and sets what [Opting in](ephemeral-root.md#opting-in)
 lists:
 
-- A `persistence.nix` with the persistent filesystem (`neededForBoot = true`)
-  and `persistence.storage` set to its mount point. Which filesystem depends on
+- A `persistence.nix` with the persistent filesystem and `persistence.storage`
+  set to its mount point (the module mounts it in the initrd). Which filesystem depends on
   the install route (below).
 - Each login user's password hash in the secrets file as `<user>-password`,
   made with `mkpasswd -m yescrypt`. `os-install` and `os-bootstrap` stop while a
@@ -53,8 +53,9 @@ lists:
 
 ## 4. Install
 
-There are two routes: a remote machine that is wiped, or a local machine
-installed with the NixOS graphical installer.
+There are three routes: a remote machine that is wiped, a machine whose disk
+you can attach here (an SD card or USB disk), or a local machine installed
+with the NixOS graphical installer.
 
 ### Remote: wipe and install with `os-install`
 
@@ -74,6 +75,32 @@ an ephemeral root, add `--keep-state` to keep its state instead. The kept paths 
 the existing key are copied from the running machine into memory, then
 restored before the first boot.
 
+### Removable disk: write it here with `os-flash`
+
+For a machine whose whole disk can be attached to this one, such as a
+Raspberry Pi's SD card. The host needs a `disko.nix` that describes that
+one disk. `disko-install` formats the disk from that file and installs the
+system, boot loader included. The machine then boots straight into the
+host. Example: [ficus.md](ficus.md).
+
+1. Attach the disk and run `os-flash <host> /dev/<disk>`. It accepts only a
+   whole USB or SD/MMC disk with nothing mounted, and asks for the disk's
+   name before it changes anything. Then it does the following:
+   1. Makes the host's key on a tmpfs and grants it, before it builds the
+      system, since the secrets file is part of the system.
+   2. Writes the system.
+   3. Copies the key onto the disk.
+
+   A failed flash restores `.sops.yaml` and the secrets file.
+2. Commit `.sops.yaml` and the secrets file.
+
+A host of another architecture is built and installed under emulation. Its
+boot loader install runs inside the new root, which needs binfmt emulation
+registered with the F flag: `boot.binfmt.preferStaticEmulators = true` on
+this machine (as on cedrus).
+
+To reinstall, run `os-flash` again. The host gets a new key.
+
 ### Local: graphical installer, then `os-bootstrap`
 
 Steps marked *(ephemeral root)* apply only to a host that uses it.
@@ -91,7 +118,6 @@ Steps marked *(ephemeral root)* apply only to a host that uses it.
      device = "/dev/disk/by-uuid/<btrfs uuid>";
      fsType = "btrfs";
      options = [ "subvol=/" "compress=zstd" "noatime" ];
-     neededForBoot = true;
    };
    persistence.storage = "/persist";
    ```

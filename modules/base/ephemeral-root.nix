@@ -151,6 +151,9 @@
             "mode=755"
           ];
         };
+        # Some kept paths are mounted in the initrd (`inInitrd` above), so the
+        # storage is too. The host declares the filesystem itself.
+        fileSystems.${storage}.neededForBoot = true;
 
         preservation.enable = true;
         preservation.preserveAt.${storage} = {

@@ -7,5 +7,10 @@
     # (`--build-on auto` finds that this host can build aarch64). Accepted:
     # any aarch64 program now runs on this host through QEMU.
     boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+    # A static QEMU, registered with binfmt_misc's F flag, which opens it
+    # once at registration (binfmt.nix fixBinary), so aarch64 programs also
+    # run inside a chroot of another root: os-flash's nixos-install runs the
+    # boot loader install of an aarch64 host in the root it is writing.
+    boot.binfmt.preferStaticEmulators = true;
   };
 }

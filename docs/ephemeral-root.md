@@ -66,7 +66,7 @@ cloud VM without SSH in the initrd or a virtual TPM (`dracaena`).
 | --- | --- | --- |
 | `/` | tmpfs | set by the module |
 | `/nix` | subvolume `@nix` | the store; no need to keep anything here |
-| `/persist` | subvolume `@persist` | `persistence.storage`; `neededForBoot = true` |
+| `/persist` | subvolume `@persist` | `persistence.storage`; mounted in the initrd by the module |
 | `/boot` | EFI partition | |
 
 ```nix
@@ -79,7 +79,6 @@ fileSystems."/persist" = {
   device = "/dev/mapper/<luks-name>";
   fsType = "btrfs";
   options = [ "subvol=@persist" "noatime" ];
-  neededForBoot = true;
 };
 persistence.storage = "/persist";
 ```

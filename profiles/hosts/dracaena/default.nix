@@ -13,6 +13,7 @@
         config.flake.modules.nixos.base
 
         # hardware
+        config.flake.modules.nixos.disko
         config.flake.modules.nixos.fstrim
 
         # networking
@@ -28,6 +29,7 @@
 
         # services
         config.flake.modules.nixos.journald
+        config.flake.modules.nixos.sshd
 
         # user
         config.flake.modules.nixos.snowflake

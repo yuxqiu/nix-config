@@ -57,14 +57,20 @@ rec {
     storage = null;
     keptPaths = [ ];
     secretsNeededForUsers = [ ];
+    # A disko layout with one disk, of the machine running the test.
+    diskoDisks = [ "sd" ];
+    inherit (pkgs.stdenv.hostPlatform) system;
   };
 
-  # os-install and os-bootstrap take `nix` from PATH. The test has no flake:
-  # the host's hostFacts come from /root/host-facts.json, and evaluating its
-  # system succeeds. Every call is logged to /tmp/nix-args; any other
-  # attribute fails.
+  # os-install, os-bootstrap and os-flash take `nix` from PATH. The test has
+  # no flake: the host's hostFacts come from /root/host-facts.json,
+  # evaluating its system succeeds and `flake archive` names a fake store
+  # path. Every call is logged to /tmp/nix-args; any other attribute fails.
   fakeNix = pkgs.writeShellScriptBin "nix" ''
     printf '%s\n' "$*" >> /tmp/nix-args
+    case "$*" in
+      "flake archive --json .") echo '{"path":"/nix/store/fake-flake"}'; exit ;;
+    esac
     for arg in "$@"; do
       case "$arg" in
         .#nixosConfigurations.*.config.hostFacts) exec cat /root/host-facts.json ;;

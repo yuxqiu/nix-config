@@ -8,7 +8,6 @@
       fileSystems."/disk" = {
         device = "/dev/disk/by-uuid/142862d6-6393-4cf8-92e1-1e61a9cea266";
         fsType = "ext4";
-        neededForBoot = true;
       };
       # Shutdown logs "Failed unmounting /nix/store"; harmless. NixOS's systemd
       # patch exempts /nix and /nix/store from unmounting, but not /disk: it

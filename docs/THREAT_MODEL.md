@@ -9,6 +9,7 @@ them.
 | --- | --- |
 | **cedrus** | The desktop. |
 | **dracaena** | A headless cloud server that runs coding agents. It is reachable from the internet. |
+| **ficus** | A Raspberry Pi at home, used as a Tailscale exit node. It is reachable from the LAN and the tailnet. |
 
 ## Trust line
 
@@ -264,6 +265,40 @@ The account and the machine isolate agent-run commands.
   identity.
 - For vulnerabilities in the internet-facing services (SSH, the proxy), the
   only mitigation is to keep the services updated and key-only.
+
+## Exit node (ficus)
+
+### Exposure
+
+| Where | What |
+| --- | --- |
+| LAN (Ethernet, or any Wi-Fi network it has joined) | SSH: key-only, with passwords and keyboard-interactive off. Root can log in with the owner's key. |
+| Tailnet | The same SSH. Exit-node traffic from tailnet devices that pick ficus. |
+| USB-C port, HDMI and keyboard | A root login prompt that asks for root's password (`profiles/hosts/ficus/console.nix`, `password.nix`). |
+
+### Assets
+
+- The host's tailnet membership (its auth key, a sops secret owned by root,
+  and the node identity in `/var/lib/tailscale`).
+- Traffic that tailnet devices send through it while it is their exit node.
+  ficus sees that traffic as the ISP would (mostly TLS).
+
+### Accepted risks
+
+- SSH is open to every LAN device, so that the Pi can still be reached when
+  Tailscale is down. Only keys are accepted. On a Wi-Fi network ficus joins
+  away from home, that includes every device on that network.
+- The microSD card is not encrypted. Anyone who takes the card gets the age
+  key (so the tailnet auth key) and the Tailscale node identity. It also
+  holds the passwords of saved Wi-Fi networks in plain text
+  (`/etc/NetworkManager/system-connections`). And it holds the hash of
+  root's password, open to offline cracking: the password must be long
+  and used nowhere else. The console login itself adds no access beyond
+  holding the Pi, since whoever holds it can take the card. The remedy
+  is to remove the node in the admin console and rotate its key.
+- A compromised ficus can reach whatever the tailnet lets it reach, and it
+  sees the traffic of any device that uses it as an exit node. Tailnet access
+  rules are managed outside this flake.
 
 ## Out of scope (accepted, all hosts)
 
