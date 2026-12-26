@@ -15,13 +15,13 @@
       # autoload file below is written here.
       presets = pkgs.stdenvNoCC.mkDerivation rec {
         pname = "easyeffects-dolby";
-        version = "2026.11";
+        version = "2026.12";
 
         src = pkgs.fetchFromGitHub {
           owner = "antoinecellerier";
           repo = "speaker-tuning-to-easyeffects";
           rev = "v${version}";
-          hash = "sha256-I7Fh/7F9LK0+OOaZLPIEqR1wc+C5CUYlEF9Kl7Vp0os=";
+          hash = "sha256-mKH2fOaxqkM8KDE4iNStTo7DG3L7pJb4HB8267GeUIA=";
         };
 
         nativeBuildInputs = [
