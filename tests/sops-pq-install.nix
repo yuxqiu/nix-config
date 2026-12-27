@@ -199,13 +199,12 @@ pkgs.testers.runNixOSTest {
         )
         fresh.succeed("mkdir -p /root/fakebin && ln -s ${fakeNix}/bin/nix /root/fakebin/nix")
         host_facts()
-        fresh.succeed("mkdir -p /etc/nixos && echo '{ }' > /etc/nixos/hardware-configuration.nix")
 
     def bootstrap(expect_ok):
         cmd = "cd /root/flake && PATH=/root/fakebin:$PATH os-bootstrap fresh 2>&1"
         return fresh.succeed(cmd) if expect_ok else fresh.fail(cmd)
 
-    with subtest("local: os-bootstrap makes and grants the key, copies the hardware config, stops on a missing secret"):
+    with subtest("local: os-bootstrap makes and grants the key, writes the hardware config, stops on a missing secret"):
         fresh.wait_for_unit("multi-user.target")
         fresh.fail("test -e ${keyFile}")
         fresh_repo()
@@ -213,7 +212,10 @@ pkgs.testers.runNixOSTest {
         assert "Made the host key" in out and "Granted the key" in out, out
         assert "alice-password" in out and "Ready" not in out, out
         assert_own_key(fresh)
-        fresh.succeed("test -f /root/flake/profiles/hosts/fresh/_hardware-configuration.nix")
+        # The detected hardware without mounts; the mounts are printed for disks.nix.
+        fresh.succeed("grep -q availableKernelModules /root/flake/profiles/hosts/fresh/_hardware-configuration.nix")
+        fresh.fail("grep -q 'fileSystems\\|swapDevices' /root/flake/profiles/hosts/fresh/_hardware-configuration.nix")
+        assert 'fileSystems."/" =' in out and "swapDevices =" in out, out
         pub = fresh.succeed("cat ${keyFile}.pub").strip()
         assert pub in fresh.succeed("cat /root/flake/.sops.yaml"), "key not granted"
         fresh.succeed("! test -e /tmp/pass-session")

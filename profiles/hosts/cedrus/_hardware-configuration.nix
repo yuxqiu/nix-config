@@ -1,6 +1,7 @@
-# Hardware detected by `nixos-generate-config`: kernel modules and filesystems.
-# flake/nixos.nix imports it into this host; choices made on top of
-# the hardware (boot loader, firmware, drivers) are in hardware.nix.
+# Hardware detected by `nixos-generate-config --no-filesystems`: kernel
+# modules only. A regenerated file replaces it whole. flake/nixos.nix imports
+# it into this host; mounts are in disks.nix, the boot loader in boot.nix and
+# hardware choices made by hand in hardware.nix.
 { modulesPath, ... }:
 {
   imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
@@ -14,13 +15,4 @@
     "rtsx_pci_sdmmc"
   ];
   boot.kernelModules = [ "kvm-intel" ];
-
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/EC63-2A5C";
-    fsType = "vfat";
-    options = [
-      "fmask=0077"
-      "dmask=0077"
-    ];
-  };
 }

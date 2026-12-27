@@ -3,7 +3,7 @@
 # the kept state (`storage`) as separate subvolumes. `firmware` is a
 # directory (Pi firmware, config.txt, U-Boot) copied to /boot when the card
 # is formatted; the boot loader adds the extlinux menu and the kernels
-# (boot.nix). disko.nix uses it for the host; os-flash formats a card with it.
+# (boot.nix). disks.nix uses it for the host; os-flash formats a card with it.
 {
   device,
   storage,
@@ -31,7 +31,7 @@ in
           # First, so it is partition 1 of the hybrid MBR below.
           priority = 1;
           # Holds about nine kernels: each takes ~100 MB (the 71 MB 6.18 Image,
-          # its initrd and the Pi 4 device tree). disko.nix sets how many
+          # its initrd and the Pi 4 device tree). boot.nix sets how many
           # generations the boot menu keeps.
           size = "1G";
           # Microsoft basic data: a plain FAT partition.

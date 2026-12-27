@@ -22,10 +22,5 @@
         device = "/dev/mmcblk0";
         inherit storage firmware;
       };
-
-      # The boot partition holds about nine kernels (_disko-layout.nix). Five
-      # generations (owner's choice) leave room for kernels and initrds to
-      # grow even when each generation has its own kernel.
-      boot.loader.generic-extlinux-compatible.configurationLimit = 5;
     };
 }

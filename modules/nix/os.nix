@@ -108,11 +108,14 @@
             1. Create profiles/hosts/<host>/ (start from cedrus or dracaena), add the
                host to globals/tailnet.nix, add a .sops.yaml rule for
                profiles/hosts/<host>/secrets/<host>.yaml with only the admin key,
-               create it with `sops-update admin <file>`, and `git add` it all.
+               create it with `sops-update admin <file>`, write the host's disks.nix
+               with every mount (/etc/nixos/hardware-configuration.nix lists the
+               installer's), and `git add` it all.
             2. os-bootstrap <host>
-               Makes the host key, grants it, copies the hardware configuration,
-               and lists secrets still missing (e.g. password hashes:
-               `mkpasswd -m yescrypt`, then `sops-update admin <file>`).
+               Makes the host key, grants it, writes the detected hardware without
+               mounts (it prints the mounts for disks.nix), and lists secrets still
+               missing (e.g. password hashes: `mkpasswd -m yescrypt`, then
+               `sops-update admin <file>`).
                Rerun until it says Ready.
             3. Run the command it prints (nixos-rebuild boot), then reboot.
           EOF

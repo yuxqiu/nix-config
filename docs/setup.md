@@ -44,9 +44,9 @@ modules list in `persistence` survive a reboot
 `nixos.ephemeral-root` and sets what [Opting in](ephemeral-root.md#opting-in)
 lists:
 
-- A `persistence.nix` with the persistent filesystem and `persistence.storage`
-  set to its mount point (the module mounts it in the initrd). Which filesystem depends on
-  the install route (below).
+- A `disks.nix` that mounts the persistent filesystem, and a `persistence.nix`
+  that sets `persistence.storage` to its mount point (the module mounts it in
+  the initrd). Which filesystem depends on the install route (below).
 - Each login user's password hash in the secrets file as `<user>-password`,
   made with `mkpasswd -m yescrypt`. `os-install` and `os-bootstrap` stop while a
   hash is missing.
@@ -59,7 +59,7 @@ with the NixOS graphical installer.
 
 ### Remote: wipe and install with `os-install`
 
-The host needs a `disko.nix` that describes the whole disk. nixos-anywhere
+The host needs a `disks.nix` that describes the whole disk. nixos-anywhere
 wipes the disk and formats it from that file. With an ephemeral root, use the
 [recommended layout](ephemeral-root.md#recommended-disk-layout): btrfs
 subvolumes `@nix` at `/nix` and `@persist` at `/persist`, with `@persist` as
@@ -78,7 +78,7 @@ restored before the first boot.
 ### Removable disk: write it here with `os-flash`
 
 For a machine whose whole disk can be attached to this one, such as a
-Raspberry Pi's SD card. The host needs a `disko.nix` that describes that
+Raspberry Pi's SD card. The host needs a `disks.nix` that describes that
 one disk. `disko-install` formats the disk from that file and installs the
 system, boot loader included. The machine then boots straight into the
 host. Example: [ficus.md](ficus.md).
@@ -109,30 +109,34 @@ Steps marked *(ephemeral root)* apply only to a host that uses it.
    *(ephemeral root)* Choose btrfs, turn encryption on, and set swap to "none".
    The installer puts `/` on the btrfs top level, with subvolumes `home` and
    `nix`.
-2. *(ephemeral root)* In the host's `persistence.nix`, make that top level,
-   which is the running root now, the persistent filesystem. Use the device
-   of the generated `/nix` entry:
+2. Write the host's `disks.nix` with every mount (and LUKS device) the host
+   uses. The installer's `/etc/nixos/hardware-configuration.nix` lists the
+   ones it made; `os-bootstrap` also prints them.
+   *(ephemeral root)* Leave out `/` and `/home`, and make the btrfs top
+   level, which is the running root now, the persistent filesystem. Use the
+   device of the generated `/nix` entry, and set `persistence.storage` in the
+   host's `persistence.nix`:
 
    ```nix
+   # disks.nix
    fileSystems."/persist" = {
      device = "/dev/disk/by-uuid/<btrfs uuid>";
      fsType = "btrfs";
      options = [ "subvol=/" "compress=zstd" "noatime" ];
    };
+   # persistence.nix
    persistence.storage = "/persist";
    ```
 3. In a checkout of this repository on that machine, run
    `nix --extra-experimental-features 'nix-command flakes' develop .#bootstrap`.
    It provides the tools and prints the steps.
 4. Run `os-bootstrap <host>` until it says *Ready*. It makes and grants the
-   key, copies the hardware configuration to `_hardware-configuration.nix`,
-   and lists secrets that are still missing.
-5. *(ephemeral root)* Delete `fileSystems."/"` and `fileSystems."/home"` from
-   `_hardware-configuration.nix`. From now on, edit that file instead of
-   rerunning `nixos-generate-config`, which would write them back.
-6. Run the `nixos-rebuild boot` command that `os-bootstrap` prints, then
+   key, writes the detected hardware without mounts to
+   `_hardware-configuration.nix`, prints the mounts detected, and lists
+   secrets that are still missing.
+5. Run the `nixos-rebuild boot` command that `os-bootstrap` prints, then
    reboot.
-7. *(ephemeral root)* Check that `findmnt /` shows a tmpfs. If the new
+6. *(ephemeral root)* Check that `findmnt /` shows a tmpfs. If the new
    generation fails, choose the previous one in the boot menu: it boots the
    old root unchanged.
 

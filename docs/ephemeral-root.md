@@ -51,7 +51,7 @@ directory:
 
 | Setting | Why |
 | --- | --- |
-| The persistent filesystem's mount (and `/nix`), and `persistence.storage` (its mount point) | Kept paths are bind-mounted from there. |
+| The persistent filesystem's mount (and `/nix`) in `disks.nix`, and `persistence.storage` (its mount point) in `persistence.nix` | Kept paths are bind-mounted from there. |
 | A `hashedPasswordFile` per login user, from a sops secret with `neededForUsers = true` | Users are immutable (`users.mutableUsers = false`), so `passwd` changes do not survive. Change the hash in sops instead. |
 
 ## Recommended disk layout

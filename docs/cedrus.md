@@ -22,7 +22,7 @@ include documents, the dotfiles checkout, and the Gurobi license in
 
 The recommended layout from
 [docs/ephemeral-root.md](ephemeral-root.md#recommended-disk-layout), set up in
-`profiles/hosts/cedrus/persistence.nix`:
+`profiles/hosts/cedrus/disks.nix`:
 
 - One LUKS2 partition (`nvme0n1p5`, named by its PARTUUID) holds btrfs. Its
   passphrase is asked at boot.

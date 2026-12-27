@@ -1,6 +1,6 @@
 # dracaena's disk layout, as `disko.devices`: an ESP and one btrfs partition
 # holding the store and the kept state (`storage`) as separate subvolumes, so
-# neither mount depends on the other at shutdown. disko.nix uses it for the
+# neither mount depends on the other at shutdown. disks.nix uses it for the
 # host; tests/disko-wait.nix formats it in a VM.
 { device, storage }:
 let

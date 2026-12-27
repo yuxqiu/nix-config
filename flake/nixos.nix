@@ -87,9 +87,11 @@
             }
           ]
           ++ cfg.modules
-          # Generated hardware config (nixos-generate-config, written by
-          # os-install and os-bootstrap). It is a NixOS module, not a flake-parts one, so its name
-          # starts with "_" for import-tree to skip it and it is imported here.
+          # Detected hardware: the output of `nixos-generate-config
+          # --no-filesystems` (written by os-install and os-bootstrap), replaced
+          # whole, never edited; mounts are in the host's disks.nix. It is a
+          # NixOS module, not a flake-parts one, so its name starts with "_" for
+          # import-tree to skip it and it is imported here.
           ++ lib.optional (builtins.pathExists (hostFile name "_hardware-configuration.nix")) (
             hostFile name "_hardware-configuration.nix"
           )

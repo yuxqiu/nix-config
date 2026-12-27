@@ -14,7 +14,8 @@
 #      or switched, or any other mount point. Stops if it is not mounted.
 #   2. Grants that key access to the host's secrets (sops-update-key), in
 #      place of the host's previous key when the secrets file names one.
-#   3. Copies the installer's hardware configuration into the host directory.
+#   3. Writes the detected hardware, without mounts, into the host directory
+#      and prints the mounts detected, for the host's disks.nix.
 #   4. Lists secrets the host needs before users exist (password hashes) that
 #      the secrets file lacks, with the commands to add them.
 #
@@ -24,6 +25,7 @@
   writeShellApplication,
   age,
   coreutils,
+  diffutils,
   gawk,
   git,
   gnugrep,
@@ -37,6 +39,7 @@ callPackage ../../lib/completion { } (writeShellApplication {
   runtimeInputs = [
     age
     coreutils
+    diffutils
     gawk
     git
     gnugrep
@@ -114,15 +117,25 @@ callPackage ../../lib/completion { } (writeShellApplication {
         echo "2. Granted the key access to $secrets"
       fi
 
-      # 3. Hardware configuration.
+      # 3. Hardware configuration: the detected hardware without mounts, which
+      # the host's disks.nix declares. `nixos-generate-config` comes from
+      # PATH: the running system's.
       if [ -e "$hardware" ]; then
         echo "3. $hardware exists"
       else
-        [ -f /etc/nixos/hardware-configuration.nix ] ||
-          die "no /etc/nixos/hardware-configuration.nix; generate it with: sudo nixos-generate-config"
-        cp /etc/nixos/hardware-configuration.nix "$hardware"
+        hardware_config="$(sudo nixos-generate-config --no-filesystems --show-hardware-config)"
+        full_config="$(sudo nixos-generate-config --show-hardware-config)"
+        # The mounts are what --no-filesystems leaves out: one block of
+        # fileSystems, LUKS devices and swapDevices
+        # (nixos/modules/installer/tools/nixos-generate-config.pl, $fsAndSwap).
+        # diff exits 1 when the outputs differ.
+        mounts="$(diff --unchanged-group-format= --changed-group-format='%>' \
+          <(printf '%s\n' "$hardware_config") <(printf '%s\n' "$full_config"))" || [ $? -eq 1 ]
+        printf '%s\n' "$hardware_config" >"$hardware"
         git add "$hardware"
-        echo "3. Copied the hardware configuration to $hardware"
+        echo "3. Wrote the detected hardware to $hardware. The mounts detected, a starting"
+        echo "   point for $dir/disks.nix, which declares every mount:"
+        printf '%s\n' "$mounts"
       fi
 
       # 4. Secrets needed before users exist.
