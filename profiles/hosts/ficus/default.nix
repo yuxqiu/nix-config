@@ -14,7 +14,6 @@
 
         # hardware
         config.flake.modules.nixos.disko
-        config.flake.modules.nixos.fstrim
 
         # networking
         config.flake.modules.nixos.dns

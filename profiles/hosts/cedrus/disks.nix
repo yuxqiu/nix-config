@@ -23,7 +23,7 @@
         # No TRIM through the encryption, so the drive never learns which
         # blocks are free, which would show the filesystem's type and used
         # space (cryptsetup-open(8), --allow-discards: "If in doubt, do not
-        # use it"). Hence no nixos.fstrim on this host.
+        # use it"). The weekly fstrim NixOS runs by default trims nothing here.
         allowDiscards = false;
       };
       # NixOS mounts /nix in the initrd on its own (pathsNeededForBoot,

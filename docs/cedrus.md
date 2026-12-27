@@ -29,7 +29,7 @@ The recommended layout from
 - The `@nix` subvolume is mounted at `/nix` and `@persist` at `/persist`,
   the persistent filesystem.
 - TRIM does not pass through the encryption (`allowDiscards = false`), so
-  the host has no `fstrim` timer.
+  NixOS's weekly `fstrim` timer (on by default) trims nothing.
 
 The ESP (`/boot`) is shared with Windows and is not encrypted.
 
