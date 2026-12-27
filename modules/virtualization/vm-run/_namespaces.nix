@@ -53,24 +53,32 @@ let
   # directory's `work`), read-only when MODE is ro. Run as root of the run's
   # user namespace, in its mount namespace. A read-only mapping is made
   # read-only on a staging point in the run directory and only then moved
-  # onto TARGET, so a running guest never sees it writable.
+  # onto TARGET, so a running guest never sees it writable. Include submounts:
+  # mount(2) rejects a nonrecursive bind with locked, inherited submounts in
+  # an unprivileged namespace (e.g. the kept directories under a tmpfs home).
   bind = writeShellScript "vm-run-bind" ''
-    set -eu
+    set -euo pipefail
     mode=$1 source=$2 target=$3
     if [ "$mode" = rw ]; then
-      exec ${util-linux}/bin/mount --bind -- "$source" "$target"
+      exec ${util-linux}/bin/mount --rbind -- "$source" "$target"
     fi
     run_dir=$(${coreutils}/bin/dirname "$(${coreutils}/bin/dirname "$target")")
     staging=$(${coreutils}/bin/mktemp -d -- "$run_dir/bind.XXXXXXXX")
     cleanup() {
       if ${util-linux}/bin/mountpoint -q -- "$staging"; then
-        ${util-linux}/bin/umount -- "$staging"
+        ${util-linux}/bin/umount --lazy -- "$staging"
       fi
       ${coreutils}/bin/rmdir -- "$staging"
     }
     trap cleanup EXIT
-    ${util-linux}/bin/mount --bind -- "$source" "$staging"
-    ${util-linux}/bin/mount -o remount,bind,ro -- "$staging"
+    ${util-linux}/bin/mount --rbind -o ro=recursive -- "$source" "$staging"
+    # mount(8) can fall back to the old API, which ignores `recursive`.
+    # Fail before publishing if any submount is still writable.
+    if ! ${util-linux}/bin/findmnt --submounts --mountpoint "$staging" --noheadings --raw --output VFS-OPTIONS \
+      | ${gawk}/bin/awk '$0 !~ /(^|,)ro(,|$)/ { bad = 1 } END { exit (NR == 0 || bad) }'; then
+      echo "vm-run: could not make every mapped filesystem read-only" >&2
+      exit 1
+    fi
     ${util-linux}/bin/mount --move -- "$staging" "$target"
   '';
 

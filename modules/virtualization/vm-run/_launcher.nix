@@ -391,9 +391,11 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       # busy. The guest unmounts it, failing while a guest process uses it,
       # and drops its clean caches to release the rest.
       local guest_path; guest_path=$(printf '%q' "${workMount}/$name")
-      guest_ssh "$dir" "sudo sh -c 'if mountpoint -q $guest_path; then umount $guest_path; fi && sysctl -q vm.drop_caches=2'" </dev/null \
+      guest_ssh "$dir" "sudo sh -c 'if mountpoint -q $guest_path; then umount -R $guest_path; fi && sysctl -q vm.drop_caches=2'" </dev/null \
         || die "'$name' is in use in the guest (an open file or a working directory there)"
-      ${namespaces.join} "$dir" umount -- "$dir/work/$name" \
+      # Inherited submounts are locked together in this user namespace:
+      # detach the whole tree after the guest has released it.
+      ${namespaces.join} "$dir" umount --lazy -- "$dir/work/$name" \
         || die "could not unmap '$name'"
       rmdir -- "$dir/work/$name"
       awk -F'\t' -v n="$name" '$1 != n' "$dir/mounts" > "$dir/mounts.new"
