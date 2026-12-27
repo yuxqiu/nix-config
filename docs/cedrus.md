@@ -20,15 +20,18 @@ include documents, the dotfiles checkout, and the Gurobi license in
 
 ### Disk layout
 
-`cedrus` was converted in place, so nothing moved:
+The recommended layout from
+[docs/ephemeral-root.md](ephemeral-root.md#recommended-disk-layout), set up in
+`profiles/hosts/cedrus/persistence.nix`:
 
-- Its old ext4 root is the persistent filesystem, mounted at `/disk`.
-- `/nix` is a bind mount of `/disk/nix`.
+- One LUKS2 partition (`nvme0n1p5`, named by its PARTUUID) holds btrfs. Its
+  passphrase is asked at boot.
+- The `@nix` subvolume is mounted at `/nix` and `@persist` at `/persist`,
+  the persistent filesystem.
+- TRIM does not pass through the encryption (`allowDiscards = false`), so
+  the host has no `fstrim` timer.
 
-This layout differs from the recommended one. Every shutdown logs a harmless
-"Failed unmounting /nix/store". The comment on `/nix` in `persistence.nix`
-gives the reason. Moving to LUKS and separate btrfs subvolumes means
-reformatting `/disk`'s partition and restoring it from a backup.
+The ESP (`/boot`) is shared with Windows and is not encrypted.
 
 ## Device quirks
 

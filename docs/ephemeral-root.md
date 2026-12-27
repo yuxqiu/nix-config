@@ -100,7 +100,7 @@ The message is harmless: the store is remounted read-only at the end. Separate
 subvolumes or partitions have no such dependency.
 
 A machine converted in place whose old root holds `/nix` as a plain directory
-binds `/nix` from it (as `cedrus` does), and so shows that message.
+binds `/nix` from it, and so shows that message.
 
 ### A desktop from the graphical installer
 

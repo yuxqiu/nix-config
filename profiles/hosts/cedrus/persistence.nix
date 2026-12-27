@@ -1,31 +1,38 @@
+let
+  luksName = "cryptroot";
+  btrfsSubvolume = subvolume: {
+    device = "/dev/mapper/${luksName}";
+    fsType = "btrfs";
+    # zstd at its default level (3), and no access-time writes on reads,
+    # which on btrfs also unshare snapshotted metadata (btrfs(5), noatime).
+    options = [
+      "subvol=${subvolume}"
+      "compress=zstd"
+      "noatime"
+    ];
+  };
+in
 {
   flake.modules.nixos.cedrus =
     { config, ... }:
     {
-      # The ext4 filesystem that was the root before / moved to tmpfs. It holds
-      # /nix and everything kept, at the same paths as before, so a generation
-      # from before the conversion still boots from it as its root.
-      fileSystems."/disk" = {
-        device = "/dev/disk/by-uuid/142862d6-6393-4cf8-92e1-1e61a9cea266";
-        fsType = "ext4";
+      # One LUKS2 partition holding btrfs: the store in @nix, kept paths in
+      # @persist. The partition is nvme0n1p5, named by its PARTUUID, which
+      # belongs to the GPT entry and survives reformatting.
+      boot.initrd.luks.devices.${luksName} = {
+        device = "/dev/disk/by-partuuid/6a3691c5-09c3-4b49-82d4-c7845370656f";
+        # No TRIM through the encryption, so the drive never learns which
+        # blocks are free, which would show the filesystem's type and used
+        # space (cryptsetup-open(8), --allow-discards: "If in doubt, do not
+        # use it"). Hence no nixos.fstrim on this host.
+        allowDiscards = false;
       };
-      # Shutdown logs "Failed unmounting /nix/store"; harmless. NixOS's systemd
-      # patch exempts /nix and /nix/store from unmounting, but not /disk: it
-      # was mounted in the initrd, so systemd sees no x-initrd.mount in its
-      # runtime options and gives it Conflicts=umount.target. Stopping it
-      # propagates through Requires= (/nix/store -> /nix -> /disk), and the
-      # busy store fails to unmount. systemd-shutdown then remounts what is
-      # left read-only, so the filesystem is closed cleanly (no ext4 journal
-      # recovery at the next boot). Separate partitions for /nix and the kept
-      # paths would avoid it.
-      fileSystems."/nix" = {
-        device = "/disk/nix";
-        fsType = "none";
-        options = [ "bind" ];
-        depends = [ "/disk" ];
-        neededForBoot = true;
-      };
-      persistence.storage = "/disk";
+      # NixOS mounts /nix in the initrd on its own (pathsNeededForBoot,
+      # nixos/lib/utils.nix).
+      fileSystems."/nix" = btrfsSubvolume "@nix";
+      # nixos.ephemeral-root mounts the storage in the initrd.
+      fileSystems."/persist" = btrfsSubvolume "@persist";
+      persistence.storage = "/persist";
 
       # Users are immutable; the login password is a hash in sops, decrypted
       # before users are created.

@@ -306,6 +306,9 @@ The account and the machine isolate agent-run commands.
   the flake does not install are untrusted (see *Trust line*).
 - Anything already running as root.
 - Physical access. USB device allow-listing covers part of it. The desktop's
-  root is a tmpfs, but its persistent filesystem (`/disk`, which holds every
-  kept path) is not encrypted.
+  persistent filesystem (`/persist` and `/nix`) is inside LUKS2, which
+  protects it while the machine is off. A running or suspended machine holds
+  the key in memory, and the boot partition (kernel, initrd) is not
+  encrypted, so someone who can tamper with it before the next boot is not
+  stopped.
 - Malware already running as the user with persistence.

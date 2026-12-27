@@ -19,7 +19,6 @@
         config.flake.modules.nixos.graphics
         config.flake.modules.nixos.tuned
         config.flake.modules.nixos.bluetooth
-        config.flake.modules.nixos.fstrim
         config.flake.modules.nixos.bolt
         config.flake.modules.nixos.thermald
         config.flake.modules.nixos.intel-lpmd

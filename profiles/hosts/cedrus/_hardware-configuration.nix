@@ -15,11 +15,6 @@
   ];
   boot.kernelModules = [ "kvm-intel" ];
 
-  fileSystems."/" = {
-    device = "/dev/disk/by-uuid/142862d6-6393-4cf8-92e1-1e61a9cea266";
-    fsType = "ext4";
-  };
-
   fileSystems."/boot" = {
     device = "/dev/disk/by-uuid/EC63-2A5C";
     fsType = "vfat";
