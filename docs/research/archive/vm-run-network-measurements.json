@@ -1,0 +1,2302 @@
+[
+  {
+    "backend": "qemu",
+    "repetition": 1,
+    "reports": [
+      {
+        "first_artifact_s": 0.40286515599999895,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.12603999999999999,
+        "p95_ms": 0.161826,
+        "artifact_s": 0.2716984560000011,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1250951168,
+        "seconds": 3.002936,
+        "mbps": 3332.608268707691,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.78405623644237,
+          "host_user": 0.298502021268706,
+          "host_system": 13.485529244283475,
+          "remote_total": 32.21370075978784,
+          "remote_user": 0.877410336891399,
+          "remote_system": 31.336290422896447
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 2557214720,
+        "seconds": 2.999792,
+        "mbps": 6819.712086704678,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 12.182312983564243,
+          "host_user": 0.3875500875612167,
+          "host_system": 11.79511224255031,
+          "remote_total": 10.502104639202566,
+          "remote_user": 0.13037167798370466,
+          "remote_system": 10.371707971439681
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.436012,
+        "p95_ms": 1.062789,
+        "artifact_s": 0.32192638000000073,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 1292894208,
+        "seconds": 3.000376,
+        "mbps": 3447.285828176202,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.299842932551936,
+          "host_user": 0.39442991411630884,
+          "host_system": 12.90538803554266,
+          "remote_total": 28.30101964312491,
+          "remote_user": 0.6229069825561053,
+          "remote_system": 27.678237616834107
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 2713190400,
+        "seconds": 2.99999,
+        "mbps": 7235.19851732839,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.684389264560465,
+          "host_user": 0.30783982740193977,
+          "host_system": 13.376549437158525,
+          "remote_total": 8.50613719837388,
+          "remote_user": 0.15738264856299594,
+          "remote_system": 8.348779547054937
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 9.202940847026184,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13525,
+        "rss_kib": 15492,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 726917,
+        "rss_kib": 736488,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2187,
+        "rss_kib": 7784,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2570,
+        "rss_kib": 5228,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 9.62516495300224,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 14013,
+        "rss_kib": 15980,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 798901,
+        "rss_kib": 808592,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2186,
+        "rss_kib": 7784,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2570,
+        "rss_kib": 5228,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "cloud-hypervisor",
+    "repetition": 1,
+    "reports": [
+      {
+        "first_artifact_s": 0.3769455929999994,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.0819535,
+        "p95_ms": 0.111828,
+        "artifact_s": 0.2267551869999993,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 188874752,
+        "seconds": 3.00426,
+        "mbps": 502.9518137577973,
+        "retransmits": 6878,
+        "endpoint_cpu": {
+          "host_total": 5.859992313029415,
+          "host_user": 0.0845566764334453,
+          "host_system": 5.775485551989378,
+          "remote_total": 4.246871139174007,
+          "remote_user": 0.11498207727794352,
+          "remote_system": 4.131963968786798
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 1347289088,
+        "seconds": 2.999972,
+        "mbps": 3592.804434174719,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 20.4179772373449,
+          "host_user": 0.5188248861105442,
+          "host_system": 19.89907741985277,
+          "remote_total": 5.831424955310082,
+          "remote_user": 0.07826828849426162,
+          "remote_system": 5.75308167324652
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.24767050000000002,
+        "p95_ms": 0.561559,
+        "artifact_s": 0.3085018099999992,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 630849536,
+        "seconds": 3.001845,
+        "mbps": 1681.231471978067,
+        "retransmits": 6469,
+        "endpoint_cpu": {
+          "host_total": 5.524519521480885,
+          "host_user": 0.08207266702949147,
+          "host_system": 5.442471830917318,
+          "remote_total": 2.212429062950207,
+          "remote_user": 0.0854104937246145,
+          "remote_system": 2.1270185692255925
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 1420165120,
+        "seconds": 2.99994,
+        "mbps": 3787.1827303212726,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 20.784368894411724,
+          "host_user": 0.5612987007145732,
+          "host_system": 20.223095181396957,
+          "remote_total": 6.681841801840262,
+          "remote_user": 0.12972266094920495,
+          "remote_system": 6.552119140891058
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 7.117633320973255,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13449,
+        "rss_kib": 15488,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 609079,
+        "rss_kib": 612132,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2244,
+        "rss_kib": 7808,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3372,
+        "rss_kib": 10132,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 12696,
+        "rss_kib": 14960,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 7.520905966986902,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 17399,
+        "rss_kib": 19440,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 653208,
+        "rss_kib": 674968,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2242,
+        "rss_kib": 7808,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3367,
+        "rss_kib": 10132,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 31451,
+        "rss_kib": 52440,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "tap",
+    "repetition": 1,
+    "reports": [
+      {
+        "first_artifact_s": 0.31770807300000037,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.146124,
+        "p95_ms": 0.240897,
+        "artifact_s": 0.6088087070000006,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 3604348928,
+        "seconds": 3.004822,
+        "mbps": 9596.172892770353,
+        "retransmits": 35673,
+        "endpoint_cpu": {
+          "host_total": 11.376213195422897,
+          "host_user": 0.2143285914141269,
+          "host_system": 11.162758192072065,
+          "remote_total": 9.381544362932754,
+          "remote_user": 0.2137632796973813,
+          "remote_system": 9.167855974025876
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 900595712,
+        "seconds": 2.999737,
+        "mbps": 2401.799123056455,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 11.372835971552194,
+          "host_user": 0.3962754498577086,
+          "host_system": 10.976136404177009,
+          "remote_total": 2.4463894759527727,
+          "remote_user": 0.019653425452209834,
+          "remote_system": 2.42671107791422
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.3355555,
+        "p95_ms": 0.592316,
+        "artifact_s": 1.743349933000001,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 249954304,
+        "seconds": 3.002409,
+        "mbps": 666.0100046329463,
+        "retransmits": 23950,
+        "endpoint_cpu": {
+          "host_total": 2.9274642332039567,
+          "host_user": 0.022981075084667776,
+          "host_system": 2.9045081375487287,
+          "remote_total": 2.349865211601546,
+          "remote_user": 0.123220830616329,
+          "remote_system": 2.226744316776471
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 660996096,
+        "seconds": 2.999959,
+        "mbps": 1762.680345964728,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 9.15163198597623,
+          "host_user": 0.224689921415961,
+          "host_system": 8.92694206456027,
+          "remote_total": 2.21043602916258,
+          "remote_user": 0.03963719718530914,
+          "remote_system": 2.170698864266842
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 4.978704856999684,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13516,
+        "rss_kib": 15484,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 612913,
+        "rss_kib": 615760,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2227,
+        "rss_kib": 7780,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3388,
+        "rss_kib": 10092,
+        "count": 2
+      }
+    },
+    "launch_to_artifact_s": 5.310421048023272,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 20924,
+        "rss_kib": 22892,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 691785,
+        "rss_kib": 694632,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2227,
+        "rss_kib": 7780,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3388,
+        "rss_kib": 10092,
+        "count": 2
+      }
+    }
+  },
+  {
+    "backend": "qemu",
+    "repetition": 2,
+    "reports": [
+      {
+        "first_artifact_s": 0.5617696309999989,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.115094,
+        "p95_ms": 0.155264,
+        "artifact_s": 0.24721213800000008,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1384120320,
+        "seconds": 3.001335,
+        "mbps": 3689.345761136294,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 14.463953133191321,
+          "host_user": 0.23300032943234486,
+          "host_system": 14.230952803758976,
+          "remote_total": 33.08258334451414,
+          "remote_user": 1.0075972049721253,
+          "remote_system": 32.0750111245947
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 2635988992,
+        "seconds": 2.999964,
+        "mbps": 7029.388331326643,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.147722134036885,
+          "host_user": 0.4567492745621966,
+          "host_system": 12.690947889582135,
+          "remote_total": 9.730675367161464,
+          "remote_user": 0.177941946439974,
+          "remote_system": 9.55270842887508
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.38091600000000003,
+        "p95_ms": 0.75574,
+        "artifact_s": 0.2879543620000007,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 649068544,
+        "seconds": 3.001169,
+        "mbps": 1730.175259040727,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 8.51969776647476,
+          "host_user": 0.1354279996952183,
+          "host_system": 8.384319730992676,
+          "remote_total": 27.88169167972654,
+          "remote_user": 0.8446952761791184,
+          "remote_system": 27.037021394531923
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 2438332416,
+        "seconds": 3.000008,
+        "mbps": 6502.202436793503,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 14.385341637873097,
+          "host_user": 0.5666024588832842,
+          "host_system": 13.818839113283016,
+          "remote_total": 10.202671464807388,
+          "remote_user": 0.1959990503679824,
+          "remote_system": 10.006697404755657
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 7.82221567601664,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13522,
+        "rss_kib": 15492,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 725574,
+        "rss_kib": 734988,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2169,
+        "rss_kib": 7744,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2453,
+        "rss_kib": 5032,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 8.412738825019915,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 14262,
+        "rss_kib": 16232,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 813330,
+        "rss_kib": 822864,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2169,
+        "rss_kib": 7744,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2453,
+        "rss_kib": 5032,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "tap",
+    "repetition": 2,
+    "reports": [
+      {
+        "first_artifact_s": 0.6733161910000005,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.086076,
+        "p95_ms": 0.108158,
+        "artifact_s": 0.5270252840000005,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 2496528384,
+        "seconds": 3.003125,
+        "mbps": 6650.481439167534,
+        "retransmits": 38322,
+        "endpoint_cpu": {
+          "host_total": 8.305338898509614,
+          "host_user": 0.05938074720357383,
+          "host_system": 8.245983122183754,
+          "remote_total": 7.177652333222118,
+          "remote_user": 0.2093526674671499,
+          "remote_system": 6.9684245331458
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 967180288,
+        "seconds": 2.999909,
+        "mbps": 2579.225671178692,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 12.882580997097156,
+          "host_user": 0.3972613072731914,
+          "host_system": 12.485319689823966,
+          "remote_total": 3.5260534617134347,
+          "remote_user": 0.02987037009263564,
+          "remote_system": 3.4961580954951983
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1764705,
+        "p95_ms": 0.386622,
+        "artifact_s": 0.5353031260000005,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 2828009472,
+        "seconds": 3.000534,
+        "mbps": 7540.016469068505,
+        "retransmits": 29879,
+        "endpoint_cpu": {
+          "host_total": 10.088146744312969,
+          "host_user": 0.16347905009226,
+          "host_system": 9.92466769422071,
+          "remote_total": 9.654586947785946,
+          "remote_user": 0.2194411734717338,
+          "remote_system": 9.435295717036093
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 1188167680,
+        "seconds": 2.999922,
+        "mbps": 3168.529528434406,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 16.375657200055542,
+          "host_user": 0.6400177018202305,
+          "host_system": 15.735639498235313,
+          "remote_total": 5.073417326684047,
+          "remote_user": 0.011322081733433208,
+          "remote_system": 5.062045257834793
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 5.031067686039023,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13518,
+        "rss_kib": 15488,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 614403,
+        "rss_kib": 617228,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2224,
+        "rss_kib": 7788,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3360,
+        "rss_kib": 10036,
+        "count": 2
+      }
+    },
+    "launch_to_artifact_s": 5.715991510020103,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 21686,
+        "rss_kib": 23656,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 713267,
+        "rss_kib": 716092,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2226,
+        "rss_kib": 7788,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3360,
+        "rss_kib": 10036,
+        "count": 2
+      }
+    }
+  },
+  {
+    "backend": "cloud-hypervisor",
+    "repetition": 2,
+    "reports": [
+      {
+        "first_artifact_s": 0.37653297900000027,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.0988995,
+        "p95_ms": 0.163219,
+        "artifact_s": 0.27551182199999946,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 2300837888,
+        "seconds": 3.004808,
+        "mbps": 6125.750165734383,
+        "retransmits": 1892,
+        "endpoint_cpu": {
+          "host_total": 7.471186027688775,
+          "host_user": 0.0720006031673275,
+          "host_system": 7.399260321126684,
+          "remote_total": 5.503164636766515,
+          "remote_user": 0.17090961116253242,
+          "remote_system": 5.33245477387123
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 1329594368,
+        "seconds": 2.999959,
+        "mbps": 3545.633438323657,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 21.2952044884224,
+          "host_user": 0.5899758799497368,
+          "host_system": 20.705203631719776,
+          "remote_total": 6.794294678947602,
+          "remote_user": 0.21071668415765937,
+          "remote_system": 6.58350301554045
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.34892,
+        "p95_ms": 0.888188,
+        "artifact_s": 0.3792848410000005,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 291110912,
+        "seconds": 3.000316,
+        "mbps": 776.2140041248988,
+        "retransmits": 9968,
+        "endpoint_cpu": {
+          "host_total": 4.51082811109104,
+          "host_user": 0.017388736445967126,
+          "host_system": 4.493464358461806,
+          "remote_total": 1.6349119080344872,
+          "remote_user": 0.0889416468824191,
+          "remote_system": 1.5460952142946394
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 1301282816,
+        "seconds": 2.999962,
+        "mbps": 3470.1314643318815,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 21.263266592279578,
+          "host_user": 0.567744829810188,
+          "host_system": 20.69559669909174,
+          "remote_total": 6.51760918092124,
+          "remote_user": 0.01557317015250708,
+          "remote_system": 6.50201101370589
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 7.029530604020692,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13451,
+        "rss_kib": 15492,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 608013,
+        "rss_kib": 610964,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2220,
+        "rss_kib": 7744,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3330,
+        "rss_kib": 10284,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 12694,
+        "rss_kib": 14960,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 7.42925310699502,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 16335,
+        "rss_kib": 18376,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 633731,
+        "rss_kib": 666140,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2220,
+        "rss_kib": 7744,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3362,
+        "rss_kib": 10348,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 42168,
+        "rss_kib": 73864,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "tap",
+    "repetition": 3,
+    "reports": [
+      {
+        "first_artifact_s": 0.35882427999999944,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1195855,
+        "p95_ms": 0.147925,
+        "artifact_s": 2.04509399,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 3895066624,
+        "seconds": 3.003288,
+        "mbps": 10375.472812464206,
+        "retransmits": 16936,
+        "endpoint_cpu": {
+          "host_total": 9.53666289827746,
+          "host_user": 0.02961115017097568,
+          "host_system": 9.50710168259244,
+          "remote_total": 9.719138206659276,
+          "remote_user": 0.06828054161903803,
+          "remote_system": 9.65093258882402
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 51773440,
+        "seconds": 2.999893,
+        "mbps": 138.06743107170823,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 1.844102859731938,
+          "host_user": 0.0661899822336097,
+          "host_system": 1.7778879001465422,
+          "remote_total": 0.4735423668569835,
+          "remote_user": 0.023920825815895125,
+          "remote_system": 0.4496715323176106
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.342923,
+        "p95_ms": 0.672359,
+        "artifact_s": 0.3695163299999997,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 3399221248,
+        "seconds": 3.003858,
+        "mbps": 9052.947903662556,
+        "retransmits": 33982,
+        "endpoint_cpu": {
+          "host_total": 9.7778985844879,
+          "host_user": 0.17353195488768766,
+          "host_system": 9.604391612605525,
+          "remote_total": 8.72552246790567,
+          "remote_user": 0.0835419175629836,
+          "remote_system": 8.64205547582929
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 246677504,
+        "seconds": 2.999984,
+        "mbps": 657.8101856543235,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 7.681843988247527,
+          "host_user": 0.13802636288544537,
+          "host_system": 7.54381762536208,
+          "remote_total": 2.144960227086675,
+          "remote_user": 0.03022056513206687,
+          "remote_system": 2.1146896692910313
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 5.108667683030944,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13522,
+        "rss_kib": 15492,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 609422,
+        "rss_kib": 612200,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2201,
+        "rss_kib": 7748,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3314,
+        "rss_kib": 10244,
+        "count": 2
+      }
+    },
+    "launch_to_artifact_s": 5.486949004000053,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 20951,
+        "rss_kib": 22920,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 669512,
+        "rss_kib": 672288,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2224,
+        "rss_kib": 7748,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3316,
+        "rss_kib": 10244,
+        "count": 2
+      }
+    }
+  },
+  {
+    "backend": "qemu",
+    "repetition": 3,
+    "reports": [
+      {
+        "first_artifact_s": 0.4190740309999992,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1251115,
+        "p95_ms": 0.151736,
+        "artifact_s": 0.23684145900000075,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1445986304,
+        "seconds": 3.002965,
+        "mbps": 3852.156262893507,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 15.574449534549965,
+          "host_user": 0.2766184388323451,
+          "host_system": 15.297831095717621,
+          "remote_total": 30.155810481986776,
+          "remote_user": 0.9286391638825973,
+          "remote_system": 29.22717131810418
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 2703622144,
+        "seconds": 2.999239,
+        "mbps": 7211.48836488189,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 12.693933287274008,
+          "host_user": 0.3728806359685014,
+          "host_system": 12.321052651305507,
+          "remote_total": 10.43108586852612,
+          "remote_user": 0.1278624404081301,
+          "remote_system": 10.303198435459583
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.254232,
+        "p95_ms": 0.822185,
+        "artifact_s": 0.2639772839999992,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 997457920,
+        "seconds": 3.000372,
+        "mbps": 2659.558001474484,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 11.083039228103994,
+          "host_user": 0.16615790021982008,
+          "host_system": 10.916831363096858,
+          "remote_total": 23.142727904314924,
+          "remote_user": 0.775217045778291,
+          "remote_system": 22.367510858536637
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 2348023808,
+        "seconds": 2.999975,
+        "mbps": 6261.449000075,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 14.64736962439983,
+          "host_user": 0.48608256632004787,
+          "host_system": 14.161262070542316,
+          "remote_total": 8.55335334874942,
+          "remote_user": 0.2259420689434515,
+          "remote_system": 8.32743627616275
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 8.184647371002939,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13519,
+        "rss_kib": 15488,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 732215,
+        "rss_kib": 741504,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2228,
+        "rss_kib": 7756,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2418,
+        "rss_kib": 4964,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 8.632329609012231,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 14423,
+        "rss_kib": 16392,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 776164,
+        "rss_kib": 785572,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2226,
+        "rss_kib": 7756,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2417,
+        "rss_kib": 4964,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "cloud-hypervisor",
+    "repetition": 3,
+    "reports": [
+      {
+        "first_artifact_s": 0.3548534950000004,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.097134,
+        "p95_ms": 0.20284,
+        "artifact_s": 0.26065371299999995,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1288044544,
+        "seconds": 3.002146,
+        "mbps": 3432.3301904704167,
+        "retransmits": 1802,
+        "endpoint_cpu": {
+          "host_total": 6.480299084579206,
+          "host_user": 0.016608594860426613,
+          "host_system": 6.46369048971878,
+          "remote_total": 3.852432337510482,
+          "remote_user": 0.05502975178659347,
+          "remote_system": 3.7974525446451657
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 1460535296,
+        "seconds": 3.000001,
+        "mbps": 3894.75949108017,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 20.70460768240996,
+          "host_user": 0.5221508829453276,
+          "host_system": 20.1824318197544,
+          "remote_total": 7.541204860230264,
+          "remote_user": 0.1915499575735839,
+          "remote_system": 7.349679896127137
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.20945950000000002,
+        "p95_ms": 0.401442,
+        "artifact_s": 0.2688799400000015,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 564920320,
+        "seconds": 3.001701,
+        "mbps": 1505.6005111768293,
+        "retransmits": 9777,
+        "endpoint_cpu": {
+          "host_total": 8.390926054992244,
+          "host_user": 0.0913289917089463,
+          "host_system": 8.2996720050161,
+          "remote_total": 2.2769361615370163,
+          "remote_user": 0.045273379252999235,
+          "remote_system": 2.23178770882721
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 1356070912,
+        "seconds": 2.999944,
+        "mbps": 3616.25660212324,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 20.319872674370245,
+          "host_user": 0.256219850519271,
+          "host_system": 20.063702778978783,
+          "remote_total": 5.742886815160297,
+          "remote_user": 0.1692392482088159,
+          "remote_system": 5.573622572231616
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 7.3878348610014655,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13452,
+        "rss_kib": 15492,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 613860,
+        "rss_kib": 616988,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2270,
+        "rss_kib": 7788,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3492,
+        "rss_kib": 10404,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 12695,
+        "rss_kib": 14960,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 7.7699088039807975,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 16856,
+        "rss_kib": 18896,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 627674,
+        "rss_kib": 653584,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2270,
+        "rss_kib": 7788,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3492,
+        "rss_kib": 10404,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 35521,
+        "rss_kib": 60568,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "tap",
+    "repetition": 4,
+    "reports": [
+      {
+        "first_artifact_s": 0.3365356679999998,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.0814845,
+        "p95_ms": 0.098646,
+        "artifact_s": 2.373718062999999,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1491992576,
+        "seconds": 3.002302,
+        "mbps": 3975.596261801778,
+        "retransmits": 37082,
+        "endpoint_cpu": {
+          "host_total": 7.824974889456168,
+          "host_user": 0.16062756630756883,
+          "host_system": 7.66437229633988,
+          "remote_total": 7.438329507160647,
+          "remote_user": 0.21388263683667527,
+          "remote_system": 7.22444687032397
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 862191616,
+        "seconds": 2.99996,
+        "mbps": 2299.208298777317,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 10.286067038522754,
+          "host_user": 0.3553010228082671,
+          "host_system": 9.93084096319504,
+          "remote_total": 2.74211554912055,
+          "remote_user": 0.0358719329497328,
+          "remote_system": 2.706243616170817
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.197353,
+        "p95_ms": 0.317191,
+        "artifact_s": 3.5858797449999997,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 492437504,
+        "seconds": 3.000055,
+        "mbps": 1313.1426030522773,
+        "retransmits": 26096,
+        "endpoint_cpu": {
+          "host_total": 2.692604950423055,
+          "host_user": 0.02436305601179022,
+          "host_system": 2.6681919189117536,
+          "remote_total": 2.7777479258237534,
+          "remote_user": 0.08092517620219997,
+          "remote_system": 2.696847741955155
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 112197632,
+        "seconds": 2.999992,
+        "mbps": 299.1944831852885,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 5.119794780334582,
+          "host_user": 0.18684506755014027,
+          "host_system": 4.932949712784442,
+          "remote_total": 1.5582436498708963,
+          "remote_user": 0.060895843858656644,
+          "remote_system": 1.4973478060122396
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 5.70445825799834,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13517,
+        "rss_kib": 15484,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 610566,
+        "rss_kib": 613308,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2190,
+        "rss_kib": 7688,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3277,
+        "rss_kib": 9756,
+        "count": 2
+      }
+    },
+    "launch_to_artifact_s": 6.054323243966792,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 20341,
+        "rss_kib": 22308,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 660230,
+        "rss_kib": 662972,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2190,
+        "rss_kib": 7688,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3277,
+        "rss_kib": 9756,
+        "count": 2
+      }
+    }
+  },
+  {
+    "backend": "cloud-hypervisor",
+    "repetition": 4,
+    "reports": [
+      {
+        "first_artifact_s": 0.30835835099999986,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1003635,
+        "p95_ms": 0.167687,
+        "artifact_s": 0.2384957570000008,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1604321280,
+        "seconds": 3.002431,
+        "mbps": 4274.726126928479,
+        "retransmits": 6231,
+        "endpoint_cpu": {
+          "host_total": 3.9906108563097855,
+          "host_user": 0.03923798876709544,
+          "host_system": 3.9513728675426907,
+          "remote_total": 4.493068477403138,
+          "remote_user": 0.07448979362430316,
+          "remote_system": 4.41867860301911
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 1364197376,
+        "seconds": 2.999959,
+        "mbps": 3637.909387428295,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 18.40571697115256,
+          "host_user": 0.4795456084250522,
+          "host_system": 17.92617136272751,
+          "remote_total": 6.12429849594331,
+          "remote_user": 0.12541720340131055,
+          "remote_system": 5.99893127947042
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.254093,
+        "p95_ms": 0.774394,
+        "artifact_s": 0.37507424999999905,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 1613889536,
+        "seconds": 3.002497,
+        "mbps": 4300.126290883887,
+        "retransmits": 7911,
+        "endpoint_cpu": {
+          "host_total": 6.038074069300111,
+          "host_user": 0.05203341229522304,
+          "host_system": 5.98604065700489,
+          "remote_total": 7.474375472001195,
+          "remote_user": 0.26713112958270535,
+          "remote_system": 7.207269324287897
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 1341259776,
+        "seconds": 2.99997,
+        "mbps": 3576.7285032850327,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 19.514753960705086,
+          "host_user": 0.489224612976248,
+          "host_system": 19.025554338769552,
+          "remote_total": 6.0408351819104915,
+          "remote_user": 0.10534015069590993,
+          "remote_system": 5.9354950312145816
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 7.2266050579492,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13448,
+        "rss_kib": 15488,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 606308,
+        "rss_kib": 609260,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2274,
+        "rss_kib": 7768,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3298,
+        "rss_kib": 10060,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 12727,
+        "rss_kib": 15024,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 7.546973375952803,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 16200,
+        "rss_kib": 18240,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 662988,
+        "rss_kib": 686056,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2274,
+        "rss_kib": 7768,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3293,
+        "rss_kib": 10060,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 32891,
+        "rss_kib": 55320,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "qemu",
+    "repetition": 4,
+    "reports": [
+      {
+        "first_artifact_s": 0.35514391100000076,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1263165,
+        "p95_ms": 0.278087,
+        "artifact_s": 0.25433832700000103,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1458176000,
+        "seconds": 3.004334,
+        "mbps": 3882.859895071587,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.669981943677154,
+          "host_user": 0.3098008661942349,
+          "host_system": 13.360181077482919,
+          "remote_total": 32.5419744275261,
+          "remote_user": 1.0040799488170946,
+          "remote_system": 31.537919450852574
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 2672427008,
+        "seconds": 2.999979,
+        "mbps": 7126.521906986683,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 12.551459356355668,
+          "host_user": 0.2957350965306547,
+          "host_system": 12.255724259825012,
+          "remote_total": 9.84982528696784,
+          "remote_user": 0.1371906024437326,
+          "remote_system": 9.71265968281173
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.17069800000000002,
+        "p95_ms": 0.510561,
+        "artifact_s": 0.2850748879999969,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 1361707008,
+        "seconds": 2.999974,
+        "mbps": 3631.25015883471,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.3679330205487,
+          "host_user": 0.24174643057997408,
+          "host_system": 13.126136621711057,
+          "remote_total": 31.47270251943482,
+          "remote_user": 0.6841397402658428,
+          "remote_system": 30.78856277916898
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 2644115456,
+        "seconds": 2.999968,
+        "mbps": 7051.04976053078,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.73089202834703,
+          "host_user": 0.4447954190816985,
+          "host_system": 13.285996711360989,
+          "remote_total": 9.16396909534318,
+          "remote_user": 0.0829329780062642,
+          "remote_system": 9.08098612759731
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 8.832330778997857,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13505,
+        "rss_kib": 15464,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 723429,
+        "rss_kib": 732832,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2286,
+        "rss_kib": 7828,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2549,
+        "rss_kib": 5216,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 9.217308803985361,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 15815,
+        "rss_kib": 17784,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 799942,
+        "rss_kib": 809464,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2285,
+        "rss_kib": 7828,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2549,
+        "rss_kib": 5216,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "cloud-hypervisor",
+    "repetition": 5,
+    "reports": [
+      {
+        "first_artifact_s": 0.32898164399999974,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.0994145,
+        "p95_ms": 0.15149,
+        "artifact_s": 0.26702046000000035,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 950272000,
+        "seconds": 3.002801,
+        "mbps": 2531.6949075213442,
+        "retransmits": 2960,
+        "endpoint_cpu": {
+          "host_total": 3.973587172196603,
+          "host_user": 0.06463350827835863,
+          "host_system": 3.908903715302882,
+          "remote_total": 3.305190395082692,
+          "remote_user": 0.0845012515327248,
+          "remote_system": 3.220839012751621
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 1488453632,
+        "seconds": 2.99999,
+        "mbps": 3969.222916076387,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 21.0902100165424,
+          "host_user": 0.4827363685039119,
+          "host_system": 20.607423701181943,
+          "remote_total": 6.415819718512624,
+          "remote_user": 0.17640448764218833,
+          "remote_system": 6.239365243767108
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1024375,
+        "p95_ms": 0.288523,
+        "artifact_s": 0.23647353499999824,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 2034368512,
+        "seconds": 3.001296,
+        "mbps": 5422.640118135632,
+        "retransmits": 5977,
+        "endpoint_cpu": {
+          "host_total": 7.46309148674771,
+          "host_user": 0.08918297899128805,
+          "host_system": 7.373908507756422,
+          "remote_total": 6.892469155083554,
+          "remote_user": 0.261927221614868,
+          "remote_system": 6.6305669217554275
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 1321074688,
+        "seconds": 2.999939,
+        "mbps": 3522.93746772851,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 23.316454627033735,
+          "host_user": 0.53942222896382,
+          "host_system": 22.777032398069917,
+          "remote_total": 5.32930805711846,
+          "remote_user": 0.10049025244551278,
+          "remote_system": 5.228842802248182
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 7.515919638040941,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13441,
+        "rss_kib": 15468,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 608663,
+        "rss_kib": 611640,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2259,
+        "rss_kib": 7752,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3336,
+        "rss_kib": 9952,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 12699,
+        "rss_kib": 14960,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 7.871402882039547,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 17369,
+        "rss_kib": 19396,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 655420,
+        "rss_kib": 673424,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2259,
+        "rss_kib": 7752,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3330,
+        "rss_kib": 9952,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 27776,
+        "rss_kib": 45080,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "tap",
+    "repetition": 5,
+    "reports": [
+      {
+        "first_artifact_s": 0.3376262729999997,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.11544499999999999,
+        "p95_ms": 0.14993,
+        "artifact_s": 0.7009126329999997,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 517472256,
+        "seconds": 3.005142,
+        "mbps": 1377.56486981314,
+        "retransmits": 25050,
+        "endpoint_cpu": {
+          "host_total": 3.0830757572089076,
+          "host_user": 0.0436317272547781,
+          "host_system": 3.039518912781226,
+          "remote_total": 2.3788016785608,
+          "remote_user": 0.0676098085154404,
+          "remote_system": 2.3112667701286482
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 1217921024,
+        "seconds": 2.999985,
+        "mbps": 3247.805636361515,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 15.541997915498277,
+          "host_user": 0.526618847311497,
+          "host_system": 15.015429008333511,
+          "remote_total": 4.013231984092828,
+          "remote_user": 0.0459110659914716,
+          "remote_system": 3.9672959256865545
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1511345,
+        "p95_ms": 0.314225,
+        "artifact_s": 0.9575606000000008,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 2763522048,
+        "seconds": 3.001602,
+        "mbps": 7365.458972908466,
+        "retransmits": 34575,
+        "endpoint_cpu": {
+          "host_total": 8.94398221022912,
+          "host_user": 0.12820128426154961,
+          "host_system": 8.81573095470105,
+          "remote_total": 8.921845486151456,
+          "remote_user": 0.176419332260324,
+          "remote_system": 8.745551096761005
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 748552192,
+        "seconds": 2.999907,
+        "mbps": 1996.2010608995547,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 8.886727241652617,
+          "host_user": 0.4060876161767396,
+          "host_system": 8.480639625475876,
+          "remote_total": 2.151027552097405,
+          "remote_user": 0.0264926416687765,
+          "remote_system": 2.1245599034868063
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 5.35717317397939,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13527,
+        "rss_kib": 15496,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 610461,
+        "rss_kib": 613248,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2285,
+        "rss_kib": 7844,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3324,
+        "rss_kib": 10136,
+        "count": 2
+      }
+    },
+    "launch_to_artifact_s": 5.706385009980295,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 21343,
+        "rss_kib": 23312,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 673661,
+        "rss_kib": 676448,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2285,
+        "rss_kib": 7844,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3324,
+        "rss_kib": 10136,
+        "count": 2
+      }
+    }
+  },
+  {
+    "backend": "qemu",
+    "repetition": 5,
+    "reports": [
+      {
+        "first_artifact_s": 0.4025146030000002,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1207895,
+        "p95_ms": 0.20822,
+        "artifact_s": 0.23858601199999896,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1431044096,
+        "seconds": 3.004308,
+        "mbps": 3810.645502391899,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 17.494879140219812,
+          "host_user": 0.16059715278947992,
+          "host_system": 17.334281987430334,
+          "remote_total": 26.5173922999378,
+          "remote_user": 0.9276043127220406,
+          "remote_system": 25.589812958392777
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 2623930368,
+        "seconds": 2.999978,
+        "mbps": 6997.198960792381,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 12.920985249053732,
+          "host_user": 0.3581901414117585,
+          "host_system": 12.562795107641971,
+          "remote_total": 8.825293126173424,
+          "remote_user": 0.09478623229975845,
+          "remote_system": 8.730506893873665
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1373915,
+        "p95_ms": 0.330198,
+        "artifact_s": 0.24913351100000014,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 1334968320,
+        "seconds": 3.000401,
+        "mbps": 3559.4397415545454,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 15.022163352011189,
+          "host_user": 0.2248937550636695,
+          "host_system": 14.79726959694752,
+          "remote_total": 31.3426247729566,
+          "remote_user": 1.0122755279016877,
+          "remote_system": 30.330374239512388
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 2499805184,
+        "seconds": 2.999972,
+        "mbps": 6666.209375287503,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 14.053544618141487,
+          "host_user": 0.369861682274748,
+          "host_system": 13.6837079214563,
+          "remote_total": 9.762441516375416,
+          "remote_user": 0.046387011636741714,
+          "remote_system": 9.716079497740633
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 8.145278658950701,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13519,
+        "rss_kib": 15488,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 733657,
+        "rss_kib": 742928,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2271,
+        "rss_kib": 7784,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2453,
+        "rss_kib": 4976,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 8.568475652951747,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 14283,
+        "rss_kib": 16252,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 772538,
+        "rss_kib": 781928,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2271,
+        "rss_kib": 7784,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2453,
+        "rss_kib": 4976,
+        "count": 1
+      }
+    }
+  }
+]

@@ -1,0 +1,439 @@
+{
+  "summary": {
+    "qemu": {
+      "ready_s": {
+        "median": 8.184647371002939,
+        "min": 7.82221567601664,
+        "max": 9.202940847026184
+      },
+      "launch_to_artifact_s": {
+        "median": 8.632329609012231,
+        "min": 8.412738825019915,
+        "max": 9.62516495300224
+      },
+      "idle_memory_pss_mib": {
+        "median": 727.7333984375,
+        "min": 724.3837890625,
+        "max": 734.27734375
+      },
+      "idle_memory_outer-pasta_pss_mib": {
+        "median": 13.2021484375,
+        "min": 13.1884765625,
+        "max": 13.2080078125
+      },
+      "idle_memory_vmm_pss_mib": {
+        "median": 709.8798828125,
+        "min": 706.4736328125,
+        "max": 716.4619140625
+      },
+      "idle_memory_other_pss_mib": {
+        "median": 2.17578125,
+        "min": 2.1181640625,
+        "max": 2.232421875
+      },
+      "idle_memory_virtiofsd_pss_mib": {
+        "median": 2.3955078125,
+        "min": 2.361328125,
+        "max": 2.509765625
+      },
+      "loaded_memory_pss_mib": {
+        "median": 798.505859375,
+        "min": 772.9931640625,
+        "max": 812.708984375
+      },
+      "loaded_memory_outer-pasta_pss_mib": {
+        "median": 13.9482421875,
+        "min": 13.6845703125,
+        "max": 15.4443359375
+      },
+      "loaded_memory_vmm_pss_mib": {
+        "median": 780.1767578125,
+        "min": 754.431640625,
+        "max": 794.267578125
+      },
+      "loaded_memory_other_pss_mib": {
+        "median": 2.173828125,
+        "min": 2.1181640625,
+        "max": 2.2314453125
+      },
+      "loaded_memory_virtiofsd_pss_mib": {
+        "median": 2.3955078125,
+        "min": 2.3603515625,
+        "max": 2.509765625
+      },
+      "v4_http_median_ms": {
+        "median": 0.1251115,
+        "min": 0.115094,
+        "max": 0.1263165
+      },
+      "v4_http_p95_ms": {
+        "median": 0.161826,
+        "min": 0.151736,
+        "max": 0.278087
+      },
+      "v4_http_artifact_s": {
+        "median": 0.24721213800000008,
+        "min": 0.23684145900000075,
+        "max": 0.2716984560000011
+      },
+      "v4-upload-p2_gbps": {
+        "median": 3.810645502391899,
+        "min": 3.332608268707691,
+        "max": 3.882859895071587
+      },
+      "v4-upload-p2_retransmits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "v4-download-p2_gbps": {
+        "median": 7.029388331326643,
+        "min": 6.819712086704678,
+        "max": 7.21148836488189
+      },
+      "v4-download-p2_retransmits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "v6_http_median_ms": {
+        "median": 0.254232,
+        "min": 0.1373915,
+        "max": 0.436012
+      },
+      "v6_http_p95_ms": {
+        "median": 0.75574,
+        "min": 0.330198,
+        "max": 1.062789
+      },
+      "v6_http_artifact_s": {
+        "median": 0.2850748879999969,
+        "min": 0.24913351100000014,
+        "max": 0.32192638000000073
+      },
+      "v6-upload-p2_gbps": {
+        "median": 3.4472858281762018,
+        "min": 1.730175259040727,
+        "max": 3.63125015883471
+      },
+      "v6-upload-p2_retransmits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "v6-download-p2_gbps": {
+        "median": 6.666209375287503,
+        "min": 6.261449000075,
+        "max": 7.23519851732839
+      },
+      "v6-download-p2_retransmits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "cloud-hypervisor": {
+      "ready_s": {
+        "median": 7.2266050579492,
+        "min": 7.029530604020692,
+        "max": 7.515919638040941
+      },
+      "launch_to_artifact_s": {
+        "median": 7.546973375952803,
+        "min": 7.42925310699502,
+        "max": 7.871402882039547
+      },
+      "idle_memory_pss_mib": {
+        "median": 625.388671875,
+        "min": 623.1005859375,
+        "max": 630.6337890625
+      },
+      "idle_memory_outer-pasta_pss_mib": {
+        "median": 13.1337890625,
+        "min": 13.1259765625,
+        "max": 13.13671875
+      },
+      "idle_memory_vmm_pss_mib": {
+        "median": 594.3974609375,
+        "min": 592.09765625,
+        "max": 599.47265625
+      },
+      "idle_memory_other_pss_mib": {
+        "median": 2.2060546875,
+        "min": 2.16796875,
+        "max": 2.220703125
+      },
+      "idle_memory_virtiofsd_pss_mib": {
+        "median": 3.2578125,
+        "min": 3.220703125,
+        "max": 3.41015625
+      },
+      "idle_memory_inner-passt_pss_mib": {
+        "median": 12.3984375,
+        "min": 12.396484375,
+        "max": 12.4287109375
+      },
+      "loaded_memory_pss_mib": {
+        "median": 689.603515625,
+        "min": 669.7392578125,
+        "max": 700.826171875
+      },
+      "loaded_memory_outer-pasta_pss_mib": {
+        "median": 16.4609375,
+        "min": 15.8203125,
+        "max": 16.9912109375
+      },
+      "loaded_memory_vmm_pss_mib": {
+        "median": 637.8984375,
+        "min": 612.962890625,
+        "max": 647.44921875
+      },
+      "loaded_memory_other_pss_mib": {
+        "median": 2.2060546875,
+        "min": 2.16796875,
+        "max": 2.220703125
+      },
+      "loaded_memory_virtiofsd_pss_mib": {
+        "median": 3.283203125,
+        "min": 3.2158203125,
+        "max": 3.41015625
+      },
+      "loaded_memory_inner-passt_pss_mib": {
+        "median": 32.1201171875,
+        "min": 27.125,
+        "max": 41.1796875
+      },
+      "v4_http_median_ms": {
+        "median": 0.0988995,
+        "min": 0.0819535,
+        "max": 0.1003635
+      },
+      "v4_http_p95_ms": {
+        "median": 0.163219,
+        "min": 0.111828,
+        "max": 0.20284
+      },
+      "v4_http_artifact_s": {
+        "median": 0.26065371299999995,
+        "min": 0.2267551869999993,
+        "max": 0.27551182199999946
+      },
+      "v4-upload-p2_gbps": {
+        "median": 3.4323301904704167,
+        "min": 0.5029518137577973,
+        "max": 6.125750165734383
+      },
+      "v4-upload-p2_retransmits": [
+        6878,
+        1892,
+        1802,
+        6231,
+        2960
+      ],
+      "v4-download-p2_gbps": {
+        "median": 3.637909387428295,
+        "min": 3.545633438323657,
+        "max": 3.969222916076387
+      },
+      "v4-download-p2_retransmits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "v6_http_median_ms": {
+        "median": 0.24767050000000002,
+        "min": 0.1024375,
+        "max": 0.34892
+      },
+      "v6_http_p95_ms": {
+        "median": 0.561559,
+        "min": 0.288523,
+        "max": 0.888188
+      },
+      "v6_http_artifact_s": {
+        "median": 0.3085018099999992,
+        "min": 0.23647353499999824,
+        "max": 0.3792848410000005
+      },
+      "v6-upload-p2_gbps": {
+        "median": 1.681231471978067,
+        "min": 0.7762140041248988,
+        "max": 5.422640118135632
+      },
+      "v6-upload-p2_retransmits": [
+        6469,
+        9968,
+        9777,
+        7911,
+        5977
+      ],
+      "v6-download-p2_gbps": {
+        "median": 3.576728503285033,
+        "min": 3.4701314643318817,
+        "max": 3.787182730321273
+      },
+      "v6-download-p2_retransmits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "tap": {
+      "ready_s": {
+        "median": 5.108667683030944,
+        "min": 4.978704856999684,
+        "max": 5.70445825799834
+      },
+      "launch_to_artifact_s": {
+        "median": 5.706385009980295,
+        "min": 5.310421048023272,
+        "max": 6.054323243966792
+      },
+      "idle_memory_pss_mib": {
+        "median": 614.8408203125,
+        "min": 613.7294921875,
+        "max": 618.6572265625
+      },
+      "idle_memory_outer-pasta_pss_mib": {
+        "median": 13.201171875,
+        "min": 13.19921875,
+        "max": 13.2099609375
+      },
+      "idle_memory_vmm_pss_mib": {
+        "median": 596.255859375,
+        "min": 595.138671875,
+        "max": 600.0029296875
+      },
+      "idle_memory_other_pss_mib": {
+        "median": 2.171875,
+        "min": 2.138671875,
+        "max": 2.2314453125
+      },
+      "idle_memory_virtiofsd_pss_mib": {
+        "median": 3.24609375,
+        "min": 3.2001953125,
+        "max": 3.30859375
+      },
+      "loaded_memory_pss_mib": {
+        "median": 684.1923828125,
+        "min": 669.958984375,
+        "max": 723.1826171875
+      },
+      "loaded_memory_outer-pasta_pss_mib": {
+        "median": 20.4599609375,
+        "min": 19.8642578125,
+        "max": 21.177734375
+      },
+      "loaded_memory_vmm_pss_mib": {
+        "median": 657.8720703125,
+        "min": 644.755859375,
+        "max": 696.5498046875
+      },
+      "loaded_memory_other_pss_mib": {
+        "median": 2.173828125,
+        "min": 2.138671875,
+        "max": 2.2314453125
+      },
+      "loaded_memory_virtiofsd_pss_mib": {
+        "median": 3.24609375,
+        "min": 3.2001953125,
+        "max": 3.30859375
+      },
+      "v4_http_median_ms": {
+        "median": 0.11544499999999999,
+        "min": 0.0814845,
+        "max": 0.146124
+      },
+      "v4_http_p95_ms": {
+        "median": 0.147925,
+        "min": 0.098646,
+        "max": 0.240897
+      },
+      "v4_http_artifact_s": {
+        "median": 0.7009126329999997,
+        "min": 0.5270252840000005,
+        "max": 2.373718062999999
+      },
+      "v4-upload-p2_gbps": {
+        "median": 6.6504814391675335,
+        "min": 1.37756486981314,
+        "max": 10.375472812464206
+      },
+      "v4-upload-p2_retransmits": [
+        35673,
+        38322,
+        16936,
+        37082,
+        25050
+      ],
+      "v4-download-p2_gbps": {
+        "median": 2.401799123056455,
+        "min": 0.13806743107170824,
+        "max": 3.247805636361515
+      },
+      "v4-download-p2_retransmits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "v6_http_median_ms": {
+        "median": 0.197353,
+        "min": 0.1511345,
+        "max": 0.342923
+      },
+      "v6_http_p95_ms": {
+        "median": 0.386622,
+        "min": 0.314225,
+        "max": 0.672359
+      },
+      "v6_http_artifact_s": {
+        "median": 0.9575606000000008,
+        "min": 0.3695163299999997,
+        "max": 3.5858797449999997
+      },
+      "v6-upload-p2_gbps": {
+        "median": 7.365458972908466,
+        "min": 0.6660100046329464,
+        "max": 9.052947903662556
+      },
+      "v6-upload-p2_retransmits": [
+        23950,
+        29879,
+        33982,
+        26096,
+        34575
+      ],
+      "v6-download-p2_gbps": {
+        "median": 1.762680345964728,
+        "min": 0.2991944831852885,
+        "max": 3.168529528434406
+      },
+      "v6-download-p2_retransmits": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "samples": 15,
+  "tcp_tests": 60,
+  "http_requests": 3000,
+  "verified_artifacts": 45,
+  "failures": 0
+}

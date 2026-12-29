@@ -1,0 +1,1678 @@
+diff --git a/modules/virtualization/vm-run/_cli.py b/modules/virtualization/vm-run/_cli.py
+new file mode 100644
+--- /dev/null
++++ b/modules/virtualization/vm-run/_cli.py
+@@ -0,0 +1,465 @@
++"""Throwaway libvirt guests with per-run Linux workspace and network policy."""
++import argparse
++import contextlib
++import fcntl
++import json
++import os
++from pathlib import Path
++import re
++import secrets
++import select
++import shlex
++import shutil
++import signal
++import subprocess
++from string import Template
++import sys
++import time
++from urllib.parse import quote
++import uuid
++
++import libvirt
++from _domain import describe
++
++
++# Existing vm-run boot policy: measured 6–8 s boots, owner-selected 60 s cap.
++DEADLINE = 60
++NAME = re.compile(r"[A-Za-z0-9._-]+")
++
++
++def checked_name(value):
++    if not NAME.fullmatch(value) or value in (".", ".."):
++        raise ValueError(f"invalid name: {value!r}")
++    return value
++
++
++def memory(value):
++    if not re.fullmatch(r"[1-9][0-9]*[MG]", value):
++        raise argparse.ArgumentTypeError("memory must be a positive size, e.g. 8G or 3072M")
++    return int(value[:-1]) * (1024 if value[-1] == "G" else 1)
++
++
++def positive(value):
++    if not re.fullmatch(r"[1-9][0-9]*", value):
++        raise argparse.ArgumentTypeError("CPU count must be a positive integer")
++    return int(value)
++
++
++def run(*words, **kwargs):
++    return subprocess.run([str(word) for word in words], check=True,
++                          timeout=DEADLINE, text=True, **kwargs)
++
++
++def mappings(directory):
++    return [line.split("\t", 2) for line in (directory / "mounts").read_text().splitlines()]
++
++
++def save_mappings(directory, rows):
++    temporary = directory / "mounts.new"
++    temporary.write_text("".join("\t".join(row) + "\n" for row in rows))
++    temporary.replace(directory / "mounts")
++
++
++def source_directory(value):
++    path = Path(value).resolve(strict=True)
++    if not path.is_dir() or any(c in str(path) for c in "\t\n"):
++        raise ValueError(f"not a supported directory: {value!r}")
++    return str(path)
++
++
++def entry(instance, command, mapped=False):
++    references, checks = [], []
++    for namespace in instance["namespaces"]:
++        kind = namespace["kind"]
++        references.append(f"--{kind}={namespace['path']}")
++        proc_name = "mnt" if kind == "mount" else kind
++        checks.append(f'[ "$({shutil.which("readlink")} /proc/self/ns/{proc_name})" = {shlex.quote(namespace["identity"])} ]')
++    check = "set -eu; " + " && ".join(checks)
++    check += ' || { echo "vm-run: namespace identity changed" >&2; exit 1; }; exec "$@"'
++    words = [shutil.which("nsenter"), *references, "--preserve-credentials", "--", shutil.which("bash"), "-c", check, "vm-run-enter"]
++    if mapped:
++        words += [shutil.which("unshare"), "--user", f"--map-user={instance['uid']}", f"--map-group={instance['gid']}", "--"]
++    return words + [str(word) for word in command]
++
++
++def wrapper(path, instance, executable, arguments=()):
++    # Libvirt records this PID before exec and passes listening FDs. Keep both.
++    words = entry(instance, [executable, *arguments], mapped=True)
++    path.write_text("#!" + shutil.which("bash") + "\nexec " + shlex.join(words) + ' "$@"\n')
++    path.chmod(0o700)
++
++
++class Launcher:
++    def __init__(self, config):
++        self.config = config
++        self.guest = config["guest"]
++        self.state = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "vm-run"
++        self.storage = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "vm-run/storage"
++        self.control = Path(os.path.expandvars(config["manager"]["directory"]))
++
++    def connect(self):
++        socket = self.control / "virtqemud-sock"
++        if not socket.exists():
++            run("systemctl", "--user", "start", self.config["manager"]["socketUnit"])
++        return libvirt.open("qemu+unix:///session?socket=" + quote(str(socket), safe="/"))
++
++    def instance(self, name):
++        directory = self.state / checked_name(name)
++        instance = json.loads((directory / "instance.json").read_text())
++        if instance["id"] != name or instance["directory"] != str(directory):
++            raise ValueError("instance metadata does not match its directory")
++        return instance
++
++    @contextlib.contextmanager
++    def locked(self, instance):
++        with open(Path(instance["directory"]) / "lock", "a") as lock:
++            fcntl.flock(lock, fcntl.LOCK_EX)
++            yield
++
++    def active(self, connection, instance):
++        # Active transient domains are the VM-state authority, never holder PIDs.
++        try:
++            domain = connection.lookupByUUIDString(instance["uuid"])
++            return domain if domain.isActive() else None
++        except libvirt.libvirtError as error:
++            if error.get_error_code() != libvirt.VIR_ERR_NO_DOMAIN:
++                raise
++            return None
++
++    def destroy(self, connection, instance):
++        domain = self.active(connection, instance)
++        if domain:
++            try:
++                domain.destroy()
++            except libvirt.libvirtError as error:
++                # An external stop may finish between lookup and destroy.
++                if error.get_error_code() not in (libvirt.VIR_ERR_NO_DOMAIN, libvirt.VIR_ERR_OPERATION_INVALID) or self.active(connection, instance):
++                    raise
++
++    def ssh(self, instance, command, watchers=(), **kwargs):
++        proxy = shlex.join([self.config["sshProxy"], f"vsock/{instance['cid']}", "22"])
++        words = ["ssh", "-F", "/dev/null",
++                               "-t" if sys.stdin.isatty() and sys.stdout.isatty() else "-T",
++                               "-i", str(Path(instance["directory"]) / "key"),
++                               "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
++                               "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
++                               "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=1",
++                               "-o", "ProxyCommand=" + proxy, "-o", "ProxyUseFdpass=yes",
++                 self.guest["user"] + "@vm", command]
++        environment = dict(os.environ, TERM="xterm-256color")
++        if not watchers:
++            return subprocess.run(words, text=True, env=environment, **kwargs)
++        process = subprocess.Popen(words, text=True, env=environment, **kwargs)
++        descriptors = [os.pidfd_open(child.pid) for child in (process, *watchers)]
++        try:
++            if descriptors[0] not in select.select(descriptors, [], [])[0]:
++                raise RuntimeError("namespace holder or pasta exited during the session")
++            return subprocess.CompletedProcess(words, process.wait())
++        finally:
++            if process.poll() is None:
++                process.terminate()
++            process.wait(timeout=DEADLINE)
++            for descriptor in descriptors:
++                os.close(descriptor)
++
++    def remote(self, instance, command):
++        words = list(command)
++        if words[:1] == ["--"]:
++            words.pop(0)
++        remote = "exec " + shlex.join(words) if words else 'exec "$SHELL" -l'
++        rows = mappings(Path(instance["directory"]))
++        if rows:
++            remote = "cd -- " + shlex.quote(self.guest["workMount"] + "/" + rows[0][0]) + " && " + remote
++        return remote
++
++    def prepare(self, args, template, directory, instance):
++        for child in ("work", "seed"):
++            (directory / child).mkdir()
++        rows = []
++        for specification in args.paths:
++            readonly = specification.endswith(":ro")
++            path = source_directory(specification[:-3] if readonly else specification)
++            name = checked_name(Path(path).name)
++            if any(row[0] == name for row in rows):
++                raise ValueError(f"duplicate mapping name: {name}")
++            (directory / "work" / name).mkdir()
++            rows.append([name, "ro" if readonly else "rw", path])
++        save_mappings(directory, rows)
++        run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", directory / "key")
++        (directory / "cid").write_text(str(instance["cid"]) + "\n")
++        for seed in template["seeds"]:
++            run(seed, directory / "seed")
++        storage = self.storage / template["storage"] if template["storage"] else None
++        if storage:
++            storage.mkdir(parents=True, exist_ok=True, mode=0o700)
++        variables = {"VM_RUN_DIR": str(directory), "VM_RUN_SEED": str(directory / "seed"),
++                     "VM_RUN_STORAGE": str(storage) if storage else ""}
++        # Share sources use these documented per-run variables, never a shell.
++        instance["sources"] = [Template(share["source"]).substitute(variables) for share in template["shares"]]
++        run(template["createVolumes"], cwd=directory, stdout=sys.stderr)
++
++    def launch(self, args):
++        template = self.config["templates"][args.action]
++        size = args.mem or template["mem"]
++        if template["machine"] == "microvm" and size == 2048:
++            raise ValueError("exactly 2 GiB is affected by microvm.nix issue #171; choose another memory size")
++        # Linux vm_sockets.h reserves 0, 1, 2 and 0xffffffff.
++        cid = secrets.randbelow(2**32 - 4) + 3
++        name = f"{args.action}-{cid}"
++        directory = self.state / name
++        instance = dict(id=name, directory=str(directory), template=args.action,
++                        uuid=str(uuid.uuid4()), cid=cid, memory=size,
++                        cpus=args.cpus or template["vcpu"], uid=self.guest["uid"], gid=self.guest["gid"])
++        if template["arch"] == "x86_64":
++            # Named x86 models preserve the existing common CPU fingerprint.
++            vendor = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
++                          if line.startswith("vendor_id"))
++            models = {"GenuineIntel": "Skylake-Client-v4", "AuthenticAMD": "EPYC-v4"}
++            if vendor not in models:
++                raise ValueError(f"no guest CPU model for vendor {vendor!r}")
++            instance["cpuModel"] = models[vendor]
++        owner, pasta, descriptors, connection = None, None, [], None
++        directory.mkdir(parents=True, mode=0o700)
++        try:
++            self.prepare(args, template, directory, instance)
++            connection = self.connect()
++            resolver = next((line.split()[1] for line in Path("/etc/resolv.conf").read_text().splitlines()
++                             if line.split()[:1] == ["nameserver"]), None)
++            if not resolver:
++                raise ValueError("no nameserver in /etc/resolv.conf")
++            log = open(directory / "namespace.log", "w")
++            # The stdin pipe is the namespace lease; creator SIGKILL closes it.
++            owner = subprocess.Popen(["unshare", "--user", "--map-root-user", "--net", "--mount",
++                                      "--propagation", "private", "--", self.config["namespaces"]["holder"], str(directory)],
++                                     env=dict(os.environ, VM_RUN_DIR=str(directory)), stdin=subprocess.PIPE,
++                                     stdout=subprocess.PIPE, stderr=log, text=True)
++            if not select.select([owner.stdout], [], [], DEADLINE)[0] or owner.stdout.readline() != "ready\n":
++                raise RuntimeError("namespace preparation failed: " + (directory / "namespace.log").read_text())
++            instance["namespaces"] = []
++            for kind, proc_name in (("user", "user"), ("net", "net"), ("mount", "mnt")):
++                descriptor = os.open(f"/proc/{owner.pid}/ns/{proc_name}", os.O_RDONLY)
++                descriptors.append(descriptor)
++                reference = f"/proc/{os.getpid()}/fd/{descriptor}"
++                instance["namespaces"].append(dict(kind=kind, path=reference, identity=os.readlink(reference)))
++            # Pinned pasta writes its PID after network setup (passt.c main).
++            # A FIFO makes that readiness event observable without polling.
++            ready_path = directory / "pasta-ready"
++            os.mkfifo(ready_path, 0o600)
++            ready_fd = os.open(ready_path, os.O_RDWR | os.O_NONBLOCK)
++            try:
++                paths = {namespace["kind"]: namespace["path"] for namespace in instance["namespaces"]}
++                pasta = subprocess.Popen(["pasta", "--foreground", "--config-net", "--quiet", "--no-map-gw",
++                                          "-t", "none", "-u", "none", "-T", "none", "-U", "none",
++                                          "--dns-forward", self.guest["dns"], "--dns-host", resolver,
++                                          "--userns", paths["user"], "--netns", f"/proc/{owner.pid}/ns/net", "--pid", str(ready_path)],
++                                         stdout=log, stderr=log)
++                descriptor = os.pidfd_open(pasta.pid)
++                try:
++                    if ready_fd not in select.select([ready_fd, descriptor], [], [], DEADLINE)[0]:
++                        raise RuntimeError("pasta did not configure the network: " + (directory / "namespace.log").read_text())
++                    if os.read(ready_fd, len(str(pasta.pid)) + 1) != f"{pasta.pid}\n".encode():
++                        raise RuntimeError("pasta readiness PID did not match")
++                finally:
++                    os.close(descriptor)
++            finally:
++                os.close(ready_fd)
++                ready_path.unlink()
++                log.close()
++            run(*entry(instance, [self.config["namespaces"]["prepare"], self.control]),
++                env=dict(os.environ, VM_RUN_DIR=str(directory)))
++            wrapper(directory / "qemu-system", instance, template["emulator"])
++            for index, share in enumerate(template["shares"]):
++                arguments = (["--posix-acl"] if share["posixAcl"] else []) + share["extraArgs"]
++                wrapper(directory / f"virtiofsd-{index}", instance, self.config["virtiofsd"], arguments)
++            (directory / "instance.json").write_text(json.dumps(instance))
++            xml = describe(template, instance, self.guest)
++            (directory / "domain.xml").write_text(xml)
++            connection.createXML(xml, libvirt.VIR_DOMAIN_START_AUTODESTROY | libvirt.VIR_DOMAIN_START_VALIDATE)
++            end = time.monotonic() + DEADLINE
++            while True:
++                result = self.ssh(instance, 'systemctl is-system-running --wait >/dev/null; true',
++                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
++                                  timeout=max(1, end - time.monotonic()))
++                if result.returncode == 0:
++                    break
++                if owner.poll() is not None or not self.active(connection, instance):
++                    raise RuntimeError("VM exited during boot")
++                if time.monotonic() >= end:
++                    raise RuntimeError("VM did not finish booting within 60 s")
++                time.sleep(0.5)
++            print(f"vm-run: {name} up", file=sys.stderr, flush=True)
++            failed = self.ssh(instance, "systemctl --failed --no-legend --plain", capture_output=True, timeout=DEADLINE)
++            failed.check_returncode()
++            if failed.stdout.strip():
++                print("vm-run: failed in the guest:\n" + failed.stdout, file=sys.stderr)
++            if template["storage"]:
++                result = self.ssh(instance, "mountpoint -q " + shlex.quote(self.guest["storageView"]), timeout=DEADLINE)
++                result.check_returncode()
++            return self.ssh(instance, self.remote(instance, args.command), watchers=(owner, pasta)).returncode
++        finally:
++            domain_gone = connection is None
++            try:
++                if connection is not None:
++                    self.destroy(connection, instance)
++                    domain_gone = True
++            finally:
++                if connection is not None:
++                    connection.close()
++                if owner is not None:
++                    owner.stdin.close()
++                    owner.wait(timeout=DEADLINE)
++                    owner.stdout.close()
++                if pasta is not None:
++                    pasta.terminate()
++                    pasta.wait(timeout=DEADLINE)
++                for descriptor in descriptors:
++                    os.close(descriptor)
++                # Preserve files if the manager cannot confirm the VM stopped.
++                if domain_gone:
++                    self.remove_workspace(directory)
++
++    def remove_workspace(self, directory):
++        # Empty host-side mount points only: never recursively delete a mapping.
++        work = directory / "work"
++        if work.exists():
++            for target in work.iterdir():
++                target.rmdir()
++            work.rmdir()
++        shutil.rmtree(directory)
++
++    def command(self, args):
++        connection = self.connect()
++        try:
++            if args.action == "ls":
++                active = {domain.UUIDString() for domain in connection.listAllDomains(libvirt.VIR_CONNECT_LIST_DOMAINS_ACTIVE)}
++                for filename in sorted(self.state.glob("*/instance.json")):
++                    instance = json.loads(filename.read_text())
++                    print(f"{instance['id']}  {'running' if instance['uuid'] in active else 'stopped'}")
++                    for name, mode, path in mappings(Path(instance["directory"])):
++                        print(f"  {self.guest['workMount']}/{name}  {mode}  {path}")
++                return 0
++            instance = self.instance(args.id)
++            if args.action == "attach":
++                if not self.active(connection, instance):
++                    raise ValueError(f"VM {args.id!r} is not running")
++                return self.ssh(instance, self.remote(instance, args.command)).returncode
++            with self.locked(instance):
++                domain = self.active(connection, instance)
++                if args.action == "stop":
++                    if domain:
++                        self.destroy(connection, instance)
++                    else:
++                        self.remove_workspace(Path(instance["directory"]))
++                    return 0
++                if not domain:
++                    raise ValueError(f"VM {args.id!r} is not running")
++                directory = Path(instance["directory"])
++                rows = mappings(directory)
++                if args.action == "mount":
++                    path = source_directory(args.path)
++                    name = checked_name(args.name or Path(path).name)
++                    if any(row[0] == name for row in rows):
++                        raise ValueError(f"{name!r} is already mapped; give another NAME")
++                    target = directory / "work" / name
++                    target.mkdir()
++                    mode = "ro" if args.ro else "rw"
++                    try:
++                        run(*entry(instance, [self.config["namespaces"]["bindDirectory"], mode, path, target]))
++                    except BaseException:
++                        target.rmdir()
++                        raise
++                    rows.append([name, mode, path])
++                else:
++                    name = checked_name(args.name)
++                    if not any(row[0] == name for row in rows):
++                        raise ValueError(f"{name!r} is not mapped")
++                    target = directory / "work" / name
++                    guest_path = shlex.quote(self.guest["workMount"] + "/" + name)
++                    script = f"if mountpoint -q {guest_path}; then umount {guest_path}; fi && sysctl -q vm.drop_caches=2"
++                    result = self.ssh(instance, "sudo sh -c " + shlex.quote(script), stdin=subprocess.DEVNULL, timeout=DEADLINE)
++                    if result.returncode:
++                        raise ValueError(f"{name!r} is in use in the guest")
++                    run(*entry(instance, ["umount", "--", target]))
++                    target.rmdir()
++                    rows = [row for row in rows if row[0] != name]
++                save_mappings(directory, rows)
++                return 0
++        finally:
++            connection.close()
++
++    def complete(self, words):
++        if not words:
++            return
++        index = len(words) - 1
++        command = words[0]
++        if index == 0:
++            for name in ["ls", "attach", "mount", "umount", "stop", "templates", *sorted(self.config["templates"])]:
++                print(name + "\t" + ("start a VM from this template" if name in self.config["templates"] else "VM operation"))
++        elif command in ("attach", "stop", "mount", "umount"):
++            first = 2 if command == "mount" and words[1] == "--ro" else 1
++            if command == "mount" and index == 1:
++                print("--ro\tmap read-only")
++            if index == first:
++                for path in sorted(self.state.glob("*/instance.json")):
++                    print(path.parent.name + "\tVM")
++            elif command == "mount" and index == first + 1:
++                print("@dirs")
++            elif command == "umount" and index == 2 and NAME.fullmatch(words[1]) and words[1] not in (".", ".."):
++                path = self.state / words[1]
++                if (path / "mounts").exists():
++                    for name, _mode, source in mappings(path):
++                        print(name + "\t" + source)
++        elif command in self.config["templates"] and "--" not in words[1:index]:
++            if words[-2] == "-p":
++                print("@dirs")
++            elif words[-2] not in ("--cpus", "--mem"):
++                for flag, help_text in (("-p", "map a directory (DIR or DIR:ro)"), ("--cpus", "number of vCPUs"),
++                                        ("--mem", "memory, e.g. 8G"), ("--", "the command to run")):
++                    print(flag + "\t" + help_text)
++
++
++def main():
++    config = json.loads(Path(sys.argv.pop(1)).read_text())
++    os.environ["PATH"] = config["path"]
++    launcher = Launcher(config)
++    if sys.argv[1:2] == ["__complete"]:
++        launcher.complete(sys.argv[2:])
++        return 0
++    parser = argparse.ArgumentParser(prog="vm-run")
++    actions = parser.add_subparsers(dest="action", required=True)
++    for name in config["templates"]:
++        launch = actions.add_parser(name)
++        launch.add_argument("-p", dest="paths", action="append", default=[])
++        launch.add_argument("--cpus", type=positive)
++        launch.add_argument("--mem", type=memory)
++        launch.add_argument("command", nargs=argparse.REMAINDER)
++    actions.add_parser("templates")
++    actions.add_parser("ls")
++    for name in ("attach", "stop", "mount", "umount"):
++        action = actions.add_parser(name)
++        if name == "mount":
++            action.add_argument("--ro", action="store_true")
++        action.add_argument("id", type=checked_name)
++        if name == "attach":
++            action.add_argument("command", nargs=argparse.REMAINDER)
++        if name == "mount":
++            action.add_argument("path")
++            action.add_argument("name", nargs="?")
++        if name == "umount":
++            action.add_argument("name", type=checked_name)
++    args = parser.parse_args()
++    os.umask(0o077)
++    signal.signal(signal.SIGTERM, lambda _signum, _frame: sys.exit(128 + signal.SIGTERM))
++    if args.action == "templates":
++        print("\n".join(sorted(config["templates"])))
++        return 0
++    return launcher.launch(args) if args.action in config["templates"] else launcher.command(args)
++
++
++if __name__ == "__main__":
++    libvirt.registerErrorHandler(lambda _context, _error: None, None)
++    try:
++        sys.exit(main())
++    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError, libvirt.libvirtError) as error:
++        print(f"vm-run: {error}", file=sys.stderr)
++        sys.exit(1)
+diff --git a/modules/virtualization/vm-run/_domain.py b/modules/virtualization/vm-run/_domain.py
+new file mode 100644
+--- /dev/null
++++ b/modules/virtualization/vm-run/_domain.py
+@@ -0,0 +1,83 @@
++"""QEMU domain description from the guest artifacts and a prepared run."""
++from pathlib import Path
++import xml.etree.ElementTree as ET
++
++def element(parent, tag, text=None, **attributes):
++    node = ET.SubElement(parent, tag, attributes)
++    if text is not None:
++        node.text = str(text)
++    return node
++
++
++def describe(template, instance, guest):
++    root = Path(instance["directory"])
++    domain = ET.Element("domain", type="kvm")
++    element(domain, "name", instance["id"])
++    element(domain, "uuid", instance["uuid"])
++    element(domain, "hwuuid", template["machineId"])
++    element(domain, "memory", instance["memory"], unit="MiB")
++    element(domain, "vcpu", instance["cpus"])
++    backing = element(domain, "memoryBacking")
++    element(backing, "source", type="memfd")
++    element(backing, "access", mode="shared")
++    operating_system = element(domain, "os")
++    element(operating_system, "type", "hvm", arch=template["arch"], machine=template["machine"])
++    element(operating_system, "kernel", template["kernel"])
++    element(operating_system, "initrd", template["initrd"])
++    console = "console=ttyS0 earlyprintk=ttyS0" if template["arch"] == "x86_64" else "console=ttyAMA0"
++    element(operating_system, "cmdline", console + " reboot=t panic=-1 " + " ".join(template["kernelParams"]))
++    credential = element(domain, "sysinfo", type="fwcfg")
++    element(credential, "entry", name="opt/io.systemd.credentials/vm-run.authorized_keys", file=str(root / "key.pub"))
++    if template["arch"] == "x86_64":
++        element(element(domain, "features"), "acpi")
++        cpu = element(domain, "cpu", mode="custom", match="exact", check="none")
++        element(cpu, "model", instance["cpuModel"], fallback="forbid")
++    else:
++        element(domain, "cpu", mode="host-passthrough")
++    for event in ("on_poweroff", "on_reboot", "on_crash"):
++        element(domain, event, "destroy")
++    devices = element(domain, "devices")
++    element(devices, "emulator", str(root / "qemu-system"))
++    element(devices, "controller", type="usb", model="none")
++    element(devices, "memballoon", model="none")
++    serial = element(devices, "serial", type="file")
++    element(serial, "source", path=str(root / "console.log"))
++    element(serial, "target", port="0")
++    rng = element(devices, "rng", model="virtio")
++    element(rng, "backend", "/dev/urandom", model="random")
++    element(element(devices, "vsock", model="virtio"), "cid", auto="no", address=str(instance["cid"]))
++    for index, volume in enumerate(template["disks"]):
++        disk = element(devices, "disk", type="file", device="disk")
++        element(disk, "driver", name="qemu", type="raw", discard="unmap",
++                cache="none" if volume["direct"] else "writeback", io="io_uring")
++        element(disk, "source", file=str(root / volume["image"]))
++        element(disk, "target", dev="vd" + chr(ord("a") + index), bus="virtio")
++        if volume["readOnly"]:
++            element(disk, "readonly")
++        if volume["serial"] is not None:
++            element(disk, "serial", volume["serial"])
++    for index, share in enumerate(template["shares"]):
++        filesystem = element(devices, "filesystem", type="mount", accessmode="passthrough")
++        element(filesystem, "driver", type="virtiofs")
++        element(filesystem, "source", dir=instance["sources"][index])
++        element(filesystem, "target", dir=share["tag"])
++        binary = element(filesystem, "binary", path=str(root / f"virtiofsd-{index}"),
++                         xattr="on" if share["posixAcl"] else "off")
++        cache = {"auto": None, "always": "always", "never": "none"}[share["cache"]]
++        if cache:
++            element(binary, "cache", mode=cache)
++        mapping = element(filesystem, "idmap")
++        element(mapping, "uid", start=str(guest["uid"]), target=str(guest["uid"]), count="1")
++        element(mapping, "gid", start=str(guest["gid"]), target=str(guest["gid"]), count="1")
++        if share["readOnly"]:
++            element(filesystem, "readonly")
++    if template["internet"]:
++        interface = element(devices, "interface", type="user")
++        element(interface, "model", type="virtio")
++        element(interface, "mac", address=guest["mac"])
++    if template["machine"] == "microvm":
++        # Libvirt's automatic MMIO selection covers ARM/RISC-V; x86 is explicit.
++        for device in devices:
++            if device.tag in ("disk", "filesystem", "rng", "vsock", "interface"):
++                element(device, "address", type="virtio-mmio")
++    return ET.tostring(domain, encoding="unicode")
+diff --git a/modules/virtualization/vm-run/_guest.nix b/modules/virtualization/vm-run/_guest.nix
+--- a/modules/virtualization/vm-run/_guest.nix
++++ b/modules/virtualization/vm-run/_guest.nix
+@@ -53,7 +53,6 @@
+     {
+       imports = [
+         inputs.microvm.nixosModules.microvm
+-        (import ./_qemu.nix { inherit inputs; })
+         (import ./_storage.nix { inherit inputs guest; })
+       ];
+ 
+@@ -66,7 +65,7 @@
+         };
+         internet = lib.mkOption {
+           type = lib.types.bool;
+-          description = "Whether the guest gets a network device with internet access (and nothing local; see _launcher.nix).";
++          description = "Whether the guest gets a network device with internet access (and nothing local; see _namespaces.nix).";
+         };
+         seeds = lib.mkOption {
+           type = lib.types.listOf lib.types.package;
+@@ -94,13 +93,22 @@
+           description = ''
+             Host directories the guest gets over virtiofs, each served by
+             its own virtiofsd and mounted in the guest. `source` is read
+-            by the shell that starts QEMU, so it may name vm-run's per-run
++            by the launcher, so it may name vm-run's per-run
+             variables ($VM_RUN_DIR, $VM_RUN_SEED, $VM_RUN_STORAGE).
+           '';
+         };
+       };
+ 
+       config = {
++        warnings =
++          lib.optional
++            (
++              !lib.hasInfix "QEMU hangs if memory is exactly 2GB" (
++                builtins.readFile (inputs.microvm + "/lib/runners/qemu.nix")
++              )
++            )
++            "_guest.nix: upstream removed its exact-2-GiB warning; recheck issue #171 and remove the runtime memory guard and this warning when fixed.";
++
+         # The guest reuses this Home Manager configuration's package set
+         # (the host's nixpkgs with its config and overlays, plus
+         # Stylix's overlays), so most of its packages are the ones
+@@ -129,8 +137,7 @@
+           # Defaults overridden by vm-run --cpus/--mem at launch.
+           vcpu = lib.mkDefault 2;
+           mem = lib.mkDefault 4096;
+-          # No control socket: a run ends by killing QEMU.
+-          socket = null;
++          hypervisor = "qemu";
+         };
+ 
+         # The work share is always there (vm-run maps directories into
+diff --git a/modules/virtualization/vm-run/_launcher.nix b/modules/virtualization/vm-run/_launcher.nix
+--- a/modules/virtualization/vm-run/_launcher.nix
++++ b/modules/virtualization/vm-run/_launcher.nix
+@@ -1,638 +1,53 @@
+-# vm-run: start a throwaway microVM from a template, run one command in it,
+-# and discard the VM when the command exits.
+-#
+-#   vm-run <template> [-p DIR[:ro]]... [--cpus N] [--mem SIZE] [-- COMMAND...]
+-#                                         run COMMAND (default: a login shell)
+-#   vm-run attach <id> [-- COMMAND...]    another session in a running VM
+-#   vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at <workMount>/NAME
+-#   vm-run umount <id> NAME               unmap it
+-#   vm-run ls                             VMs and their mapped directories
+-#   vm-run stop <id>                      kill a VM (e.g. one left by a killed vm-run)
+-#   vm-run templates                      template names
+-#
+-# Shell completion: `vm-run __complete WORD...` prints the candidates for the
+-# last WORD, and the shared zsh and bash files in lib/completion/ only hand
+-# them to the shell, so the rules of what goes where live here, beside the
+-# argument parsing they follow.
+-#
+-# Everything runs as the calling user. QEMU needs only /dev/kvm and
+-# /dev/vhost-vsock, which systemd's udev rules make world-accessible. The host
+-# reaches the guest's sshd over vsock (systemd-ssh-proxy), which is not tied
+-# to a network namespace.
+-#
+-# Network: QEMU's user-mode network turns guest connections into sockets of
+-# the QEMU process, and libslirp's only switches are all-or-nothing (QEMU
+-# 11.1 does not even pass on libslirp's disable_host_loopback). So QEMU runs
+-# in a network namespace of its own, made by pasta, whose nftables rules let
+-# its sockets reach the internet and nothing local: not the host's loopback
+-# services, the LAN the host is on when the VM starts, or the tailnet. The
+-# rules are made once, at start: a LAN the host joins while the VM runs is
+-# rejected only where a fixed non-public range covers it, so its global IPv6
+-# prefix is reachable. pasta forwards no host ports into the
+-# namespace (-T/-U none) and does not map its gateway to the host
+-# (--no-map-gw); DNS reaches the host's resolver only through pasta's DNS
+-# forwarding at `guest.dns`. QEMU itself runs in a nested user namespace as an
+-# unprivileged uid, so it holds no capability over that namespace's rules or
+-# mounts. The nested namespace maps the caller's uid to the guest user's uid,
+-# so mapped files belong to the guest user whatever the host uid is.
+-#
+-# Mapped directories: the guest gets one directory, the run's `work`, over
+-# virtiofs, and mounts it at `workMount`. Mapping a directory bind-mounts it
+-# onto `work/<name>` inside QEMU's private mount namespace, where virtiofsd
+-# also runs, at start or later: virtiofsd opens paths when the guest looks
+-# them up, so a later mapping shows up in a running guest. The host never
+-# sees these mounts. A helper process (argv[0] "vm-run-holder:<run dir>")
+-# stays in that mount namespace and its user namespace, the one that may
+-# change the mounts, so that `vm-run mount`/`umount` can enter it with
+-# nsenter.
+-#
+-# Each run gets a fresh SSH key and a random vsock CID, kept with the pid, the
+-# console log and any disk images the template declares in
+-# $XDG_CACHE_HOME/vm-run/<id>, which is removed when the run ends. That
+-# directory must be on disk, not tmpfs: disk images grow there.
+-#
+-# The runners take their per-run values from the environment (the guest's
+-# `microvm.extraArgsScript`, set up by the vm-run Home Manager module):
+-# VM_RUN_DIR (holds key.pub and work), VM_RUN_CID, VM_RUN_SEED,
+-# VM_RUN_STORAGE (the storage directory, empty without one) and, when not
+-# empty, VM_RUN_CPUS and VM_RUN_MEM.
+-#
+-# A template may have seed programs (the guest's `vm-run.seeds`): vm-run runs
+-# each on the host before boot with the run's seed directory, empty at the
+-# start, which the guest copies into its user's home.
+-#
+-# A template may name a storage directory (the guest's `vm-run.storage`):
+-# $XDG_DATA_HOME/vm-run/storage/<name>, created on first use, kept across runs
+-# and passed to the runner as VM_RUN_STORAGE. Delete it to reset what the
+-# template keeps.
+-#
+-# After boot, vm-run lists the guest's failed units and, for a template with
+-# storage, refuses the session unless the storage view is mounted.
++# Package the policy CLI and its immutable guest artifact descriptions.
+ {
+   lib,
+-  callPackage,
+-  writeShellApplication,
+-  writeShellScript,
+-  bash,
+-  coreutils,
+-  findutils,
+-  gawk,
+-  iproute2,
+-  nftables,
+-  openssh,
+-  passt,
+-  procps,
+-  systemd,
+-  util-linux,
+-  # The values the launcher and every guest share (vm-run.nix's `guest`).
++  pkgs,
+   guest,
+-  # Template name -> { runner (the program that starts the VM: its
+-  # share servers, then microvm.nix's runner); seeds (a list of programs);
+-  # storage (a directory name, or null) }.
+   templates,
+ }:
+ let
+-  inherit (guest) workMount;
+-
+-  nonPublic = import ../../../lib/non-public-addresses.nix;
+-
+-  # 198.18.0.0/15 is IANA's benchmarking range, not a LAN. Xray's FakeDNS on
+-  # cedrus (proxy specialisation) answers every lookup with an address from
+-  # it, so rejecting it would cut guests off whenever that proxy is on.
+-  rejectedIpv4 = lib.remove "198.18.0.0/15" nonPublic.ipv4;
+-
+-  # Prepare read-only mounts outside the shared work mount, then move them
+-  # into place. A bind followed by a remount at the final path would expose
+-  # a writable mount to a receiving namespace; remount flags do not propagate
+-  # (mount_namespaces(7), shared-subtree semantics).
+-  bindDirectory = writeShellScript "vm-run-bind-directory" ''
+-    set -eu
+-    mode=$1 source=$2 target=$3
+-    if [ "$mode" = rw ]; then
+-      exec ${util-linux}/bin/mount --bind -- "$source" "$target"
+-    fi
+-    staging=$(${coreutils}/bin/mktemp -d -- "$(${coreutils}/bin/dirname "$(${coreutils}/bin/dirname "$target")")/bind.XXXXXXXX")
+-    cleanup() {
+-      if ${util-linux}/bin/mountpoint -q -- "$staging"; then
+-        ${util-linux}/bin/umount -- "$staging"
+-      fi
+-      ${coreutils}/bin/rmdir -- "$staging"
++  namespaces = import ./_namespaces.nix { inherit lib pkgs guest; };
++  python = pkgs.python3.withPackages (ps: [ ps.libvirt ]);
++  programs = with pkgs; [
++    bash
++    coreutils
++    openssh
++    passt
++    util-linux
++    systemd
++  ];
++  configuration = pkgs.writeText "vm-run.json" (
++    builtins.toJSON {
++      inherit guest templates namespaces;
++      manager = {
++        directory = "$XDG_RUNTIME_DIR/libvirt";
++        socketUnit = "vm-run-libvirt.socket";
++      };
++      sshProxy = "${pkgs.systemd}/lib/systemd/systemd-ssh-proxy";
++      virtiofsd = lib.getExe pkgs.virtiofsd;
++      path = lib.makeBinPath programs;
+     }
+-    trap cleanup EXIT
+-    ${util-linux}/bin/mount --bind -- "$source" "$staging"
+-    ${util-linux}/bin/mount -o remount,bind,ro -- "$staging"
+-    ${util-linux}/bin/mount --move -- "$staging" "$target"
+-  '';
+-
+-  # Run by pasta as root of the new user and network namespace: install the
+-  # egress rules, then continue in a private mount namespace.
+-  # Rejected: the non-public address ranges, and the destination of every
+-  # route but the default one. pasta copies the host's routes for its
+-  # outbound interface (--config-net), so those are the prefixes on the
+-  # host's link and the networks reached through LAN gateways; on-link IPv6
+-  # prefixes are global, so LAN devices have public addresses in them that
+-  # no fixed range covers.
+-  #
+-  # Each route of `ip route show` starts with its destination, "default",
+-  # or, for a multipath route, continues on lines starting with "nexthop".
+-  # Any other line (a route type such as "unreachable") is a route this
+-  # filter does not know how to read, so the start fails.
+-  inNamespace = writeShellScript "vm-run-in-namespace" ''
+-    set -euo pipefail
+-    # An nft rule rejecting the destination of each non-default route of
+-    # `ip -$1 route show`, matched as nft's $2 (ip or ip6) daddr.
+-    route_rejects() {
+-      ${iproute2}/bin/ip -"$1" route show | ${gawk}/bin/awk -v family="$2" '
+-        $1 == "default" || $1 == "nexthop" { next }
+-        $1 ~ /^[0-9A-Fa-f.:]+(\/[0-9]+)?$/ { print "add rule inet vm_run output " family " daddr " $1 " reject"; next }
+-        { print "vm-run: cannot read route: " $0 > "/dev/stderr"; exit 1 }'
+-    }
+-    {
+-      ${coreutils}/bin/cat <<'EOF'
+-    table inet vm_run {
+-      chain output {
+-        type filter hook output priority filter; policy accept;
+-        oifname "lo" accept
+-        # RFC 4861 sections 7.1.1-7.1.2: link-layer neighbor discovery
+-        # uses hop limit 255, including destinations rejected below.
+-        ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+-        ip daddr ${guest.dns} meta l4proto { tcp, udp } th dport 53 accept
+-        ip daddr { ${lib.concatStringsSep ", " rejectedIpv4} } counter reject
+-        ip6 daddr { ${lib.concatStringsSep ", " nonPublic.ipv6} } reject
+-      }
+-    }
+-    EOF
+-      route_rejects 4 ip
+-      route_rejects 6 ip6
+-    } | ${nftables}/bin/nft -f -
+-
+-    exec ${util-linux}/bin/unshare --mount --propagation private -- ${inMountNamespace} "$@"
+-  '';
+-
+-  # Still root of pasta's user namespace, now in QEMU's mount namespace: map
+-  # the directories given at start, leave the holder behind, and start the
+-  # runner as the unprivileged guest uid.
+-  inMountNamespace = writeShellScript "vm-run-in-mount-namespace" ''
+-    set -eu
+-    runner=$1
+-    # The enclosing namespace is private. Only work propagates to child
+-    # helper namespaces; virtiofsd makes its copy a slave, so it cannot send
+-    # mount changes back (virtiofsd src/sandbox.rs, setup_mounts).
+-    ${util-linux}/bin/mount --bind -- "$VM_RUN_DIR/work" "$VM_RUN_DIR/work"
+-    ${util-linux}/bin/mount --make-shared -- "$VM_RUN_DIR/work"
+-    while IFS=$'\t' read -r name mode path; do
+-      ${bindDirectory} "$mode" "$path" "$VM_RUN_DIR/work/$name"
+-    done < "$VM_RUN_DIR/mounts"
+-    # bash, not sleep: coreutils is one multi-call binary that picks the
+-    # program by argv[0], so a renamed sleep would not run.
+-    ( exec -a "vm-run-holder:$VM_RUN_DIR" ${bash}/bin/bash -c 'while :; do ${coreutils}/bin/sleep 3600; done' ) &
+-    cd "$VM_RUN_DIR"
+-    exec ${util-linux}/bin/unshare --user --map-user=${toString guest.uid} --map-group=${toString guest.gid} \
+-      -- "$runner"
++  );
++  source = pkgs.runCommand "vm-run-policy" { } ''
++    mkdir "$out"
++    cp ${./_cli.py} "$out/_cli.py"
++    cp ${./_domain.py} "$out/_domain.py"
+   '';
+ in
+-callPackage ../../../lib/completion { } (writeShellApplication {
+-  name = "vm-run";
+-  runtimeInputs = [
+-    coreutils
+-    findutils
+-    gawk
+-    openssh
+-    passt
+-    procps
+-    util-linux
+-  ];
+-  text = ''
+-    declare -A runners=(
+-      ${lib.concatStrings (
+-        lib.mapAttrsToList (name: t: "[${lib.escapeShellArg name}]=${t.runner}\n") templates
+-      )}
+-    )
+-    # Run template $1's seed programs, each with the seed directory $2.
+-    run_seeds() {
+-      case $1 in
+-        ${lib.concatStrings (
+-          lib.mapAttrsToList (name: t: ''
+-            ${lib.escapeShellArg name})
+-              ${lib.concatMapStrings (program: ''
+-                ${lib.escapeShellArg (lib.getExe program)} "$2" \
+-                  || die "seed program ${lib.getName program} of '$1' failed"
+-              '') t.seeds}
+-              ;;
+-          '') templates
+-        )}
+-      esac
+-    }
+-    # Template name -> storage directory name, for templates that have one.
+-    declare -A storages=(
+-      ${lib.concatStrings (
+-        lib.mapAttrsToList (
+-          name: t: lib.optionalString (t.storage != null) "[${lib.escapeShellArg name}]=${t.storage}\n"
+-        ) templates
+-      )}
+-    )
+-    state_root="''${XDG_CACHE_HOME:-$HOME/.cache}/vm-run"
+-    storage_root="''${XDG_DATA_HOME:-$HOME/.local/share}/vm-run/storage"
+-    ssh_proxy=${systemd}/lib/systemd/systemd-ssh-proxy
+-
+-    die() { echo "vm-run: $*" >&2; exit 1; }
+-
+-    usage() {
+-      cat >&2 <<'EOF'
+-    usage: vm-run <template> [-p DIR[:ro]]... [--cpus N] [--mem SIZE] [-- COMMAND...]
+-                                            run COMMAND (default: a login shell); each DIR
+-                                            appears at ${workMount}/<its name>, the session starts
+-                                            in the first; SIZE as QEMU's -m takes it (8G)
+-           vm-run attach <id> [-- COMMAND...]    another session in a running VM
+-           vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at ${workMount}/NAME
+-           vm-run umount <id> NAME               unmap it
+-           vm-run ls                             VMs and their mapped directories
+-           vm-run stop <id>                      kill a VM
+-           vm-run templates                      template names
+-    EOF
+-      exit "''${1:-1}"
+-    }
+-
+-    # ssh into instance dir $1, running the shell-quoted remote command $2.
+-    guest_ssh() {
+-      local dir=$1 remote=$2 tty=-T
+-      if [ -t 0 ] && [ -t 1 ]; then tty=-t; fi
+-      # -F /dev/null: no host ssh config, so no SendEnv, agent or forwarding.
+-      # The pty request carries TERM (RFC 4254 6.2), so it is set to a
+-      # common value rather than the host terminal's name.
+-      TERM=xterm-256color ssh -F /dev/null "$tty" \
+-        -i "$dir/key" -o IdentitiesOnly=yes \
+-        -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+-        -o ProxyCommand="$ssh_proxy vsock/$(cat "$dir/cid") 22" -o ProxyUseFdpass=yes \
+-        ${guest.user}@vm "$remote"
+-    }
+-
+-    # The remote command of instance dir $1, which the guest user's shell
+-    # runs: start in the run's first mapped directory if it has one, then run
+-    # the remaining words (quoted with printf %q, which bash and zsh both
+-    # read) or a login shell.
+-    remote_command() {
+-      local dir=$1; shift
+-      # $SHELL is expanded by the guest's shell, not here.
+-      # shellcheck disable=SC2016
+-      local cmd='exec "$SHELL" -l'
+-      if [ "$#" -gt 0 ]; then cmd="exec $(printf '%q ' "$@")"; fi
+-      local first
+-      first=$(awk -F'\t' 'NR == 1 { print $1 }' "$dir/mounts")
+-      if [ -n "$first" ]; then cmd="cd $(printf '%q' "${workMount}/$first") && $cmd"; fi
+-      printf '%s' "$cmd"
+-    }
+-
+-    # pid is pasta's, which leads the run's process group (QEMU included).
+-    instance_alive() { [ -f "$1/pid" ] && kill -0 "$(cat "$1/pid")" 2>/dev/null; }
+-    instance_kill() { kill -- "-$(cat "$1/pid")" 2>/dev/null || true; }
+-
+-    # The holder of instance dir $1 (see the top of this file).
+-    holder_pid() {
+-      local pid
+-      for pid in $(pgrep -f -- "^vm-run-holder:"); do
+-        if [ "$(tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | head -n 1)" = "vm-run-holder:$1" ]; then
+-          printf '%s' "$pid"
+-          return 0
+-        fi
+-      done
+-      die "no mount helper for $(basename "$1"); is it running?"
+-    }
+-
+-    # Run a command in instance dir $1's mount namespace, as root of its user
+-    # namespace.
+-    in_mount_namespace() {
+-      # `|| exit`: callers run this in `if`, where errexit is off.
+-      local holder; holder=$(holder_pid "$1") || exit 1; shift
+-      nsenter -t "$holder" -U -m --preserve-credentials -- "$@"
+-    }
+-
+-    # A name under ${workMount}: the given one or DIR's basename, which must be
+-    # usable as a single path component.
+-    mount_name() {
+-      local name=$1
+-      [[ $name =~ ^[A-Za-z0-9._-]+$ && $name != . && $name != .. ]] \
+-        || die "'$name' cannot be a name under ${workMount}; give one (letters, digits, . _ -)"
+-      printf '%s' "$name"
+-    }
+-
+-
+-    instance_dir() {
+-      local dir="$state_root/$1"
+-      [ -d "$dir" ] || die "no VM '$1' (see vm-run ls)"
+-      printf '%s' "$dir"
+-    }
+-
+-    # Delete instance dir $1 once its VM is gone. The mapped directories are
+-    # mounted only inside the VM's mount namespace, so here their mount
+-    # points are empty; rmdir, rather than a recursive delete, makes sure no
+-    # mapped directory's files could ever be removed.
+-    remove_instance_dir() {
+-      local dir=$1
+-      if [ -d "$dir/work" ]; then
+-        # find, not a glob: names may start with a dot (-p ~/.dotfiles).
+-        find "$dir/work" -mindepth 1 -maxdepth 1 -exec rmdir -- {} + \
+-          || die "a mount point in $dir/work is not empty; leaving $dir in place"
+-        rmdir -- "$dir/work"
+-      fi
+-      rm -rf -- "$dir"
+-    }
+-
+-    # The EXIT trap of a run: stop its VM and delete its directory.
+-    run_dir=""
+-    cleanup_run() {
+-      if [ -n "$run_dir" ]; then
+-        if [ -f "$run_dir/pid" ]; then instance_kill "$run_dir"; wait 2>/dev/null || true; fi
+-        remove_instance_dir "$run_dir"
+-      fi
+-    }
+-
+-    cmd_run() {
+-      local template=$1; shift
+-      local runner=''${runners[$template]:-}
+-      [ -n "$runner" ] || die "unknown template '$template' (have: ''${!runners[*]})"
+-
+-      local cpus="" mem="" arg path mode name
+-      local -a mounts=()
+-      declare -A names=()
+-      while [ "$#" -gt 0 ]; do
+-        case $1 in
+-          -p) [ "$#" -ge 2 ] || usage; arg=$2; shift 2
+-            mode=rw
+-            if [[ $arg == *:ro ]]; then mode=ro; arg=''${arg%:ro}; fi
+-            path=$(realpath -e -- "$arg") || die "no such directory: $arg"
+-            [ -d "$path" ] || die "not a directory: $path"
+-            name=$(mount_name "$(basename "$path")")
+-            [ -z "''${names[$name]:-}" ] || die "two directories named '$name'; map one later with vm-run mount and a NAME"
+-            names[$name]=1
+-            mounts+=("$name"$'\t'"$mode"$'\t'"$path") ;;
+-          --cpus) [ "$#" -ge 2 ] || usage; cpus=$2; shift 2
+-            [[ $cpus =~ ^[1-9][0-9]*$ ]] || die "--cpus takes a positive number: $cpus" ;;
+-          --mem) [ "$#" -ge 2 ] || usage; mem=$2; shift 2
+-            [[ $mem =~ ^[1-9][0-9]*[MG]$ ]] || die "--mem takes a size such as 8G or 4096M: $mem" ;;
+-          --) shift; break ;;
+-          *) usage ;;
+-        esac
+-      done
+-
+-      # pasta forwards DNS to the host's first nameserver.
+-      local resolver
+-      resolver=$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)
+-      [ -n "$resolver" ] || die "no nameserver in /etc/resolv.conf"
+-
+-      # A random 32-bit CID; 0-2 are reserved, 2^32-1 is VMADDR_CID_ANY.
+-      local cid
+-      cid=$(( $(od -An -N4 -tu4 /dev/urandom) % 4294967292 + 3 ))
+-      local id="$template-$cid"
+-      run_dir="$state_root/$id"
+-      local dir=$run_dir
+-      # QEMU splits option values on commas (-chardev's path= and -fw_cfg's
+-      # file= name files in the run directory), and the runner splits its
+-      # extra arguments on whitespace.
+-      case $dir in *[,[:space:]]*) die "run directory path must not contain commas or whitespace: $dir" ;; esac
+-      mkdir -p "$state_root"
+-      mkdir -m 0700 "$dir" "$dir/work"
+-      echo "$cid" > "$dir/cid"
+-      : > "$dir/mounts"
+-      local entry
+-      for entry in "''${mounts[@]}"; do
+-        mkdir "$dir/work/''${entry%%$'\t'*}"
+-        printf '%s\n' "$entry" >> "$dir/mounts"
+-      done
+-
+-      trap cleanup_run EXIT
+-      trap 'exit 130' INT TERM HUP
+-
+-      ssh-keygen -q -t ed25519 -N "" -C "" -f "$dir/key"
+-
+-      # Every run gets a seed directory; a template without seeds leaves
+-      # it empty, and its guest has no seed share to read it.
+-      local seed="$dir/seed"
+-      mkdir -m 0700 "$seed"
+-      run_seeds "$template" "$seed"
+-
+-      # virtiofsd refuses a missing directory, so the storage is created
+-      # before the runner starts it.
+-      local storage=""
+-      if [ -n "''${storages[$template]:-}" ]; then
+-        storage="$storage_root/''${storages[$template]}"
+-        # -p: another run may create it at the same moment. Private, like
+-        # the logins it holds.
+-        (umask 077 && mkdir -p "$storage")
+-      fi
+-
+-      # setsid: pasta leads a new process group, so killing the group stops
+-      # pasta, QEMU and the holder together.
+-      VM_RUN_DIR=$dir VM_RUN_CID=$cid VM_RUN_SEED=$seed VM_RUN_STORAGE=$storage \
+-        VM_RUN_CPUS=$cpus VM_RUN_MEM=$mem \
+-        setsid pasta --config-net --quiet --no-map-gw \
+-          -t none -u none -T none -U none \
+-          --dns-forward ${guest.dns} --dns-host "$resolver" \
+-          -- ${inNamespace} "$runner" \
+-        > "$dir/console.log" 2>&1 &
+-      echo "$!" > "$dir/pid"
+-
+-      # Boot takes 6-8 s (agent, forge and offline templates, host wall
+-      # clock on an x86_64 laptop). sshd answers early (its vsock socket
+-      # comes from systemd's generator), so wait for the boot itself to
+-      # finish: templates prepare the user's environment in boot services.
+-      # The 60 s cap is the owner's chosen margin over that measurement, not a
+-      # measured bound.
+-      local tries=0
+-      until guest_ssh "$dir" 'systemctl is-system-running --wait >/dev/null; true' </dev/null >/dev/null 2>&1; do
+-        if ! instance_alive "$dir"; then
+-          tail -n 20 "$dir/console.log" >&2
+-          die "VM exited during boot"
+-        fi
+-        tries=$((tries + 1))
+-        if [ "$tries" -ge 120 ]; then
+-          tail -n 20 "$dir/console.log" >&2
+-          die "VM did not finish booting within 60 s"
+-        fi
+-        sleep 0.5
+-      done
+-      echo "vm-run: $id up" >&2
+-      # Templates report problems through units that fail at boot, so those
+-      # are listed here rather than left in the guest's journal.
+-      local failed
+-      failed=$(guest_ssh "$dir" 'systemctl --failed --no-legend --plain' </dev/null) ||
+-        die "could not list the guest's failed units"
+-      if [ -n "$failed" ]; then
+-        printf 'vm-run: failed in the guest (see journalctl -u <unit> there):\n%s\n' "$failed" >&2
+-      fi
+-      # Without its storage view the guest keeps its paths on its own
+-      # tmpfs, and nothing from the session would be kept.
+-      if [ -n "$storage" ]; then
+-        local view
+-        view=$(guest_ssh "$dir" 'if mountpoint -q ${guest.storageView}; then echo mounted; fi' </dev/null) ||
+-          die "could not check the guest's storage view"
+-        [ "$view" = mounted ] ||
+-          die "the storage view ${guest.storageView} is not mounted in the guest, so nothing would be kept; see the failed units above"
+-      fi
+-
+-      local status=0
+-      guest_ssh "$dir" "$(remote_command "$dir" "$@")" || status=$?
+-      exit "$status"
+-    }
+-
+-    cmd_attach() {
+-      [ "$#" -ge 1 ] || usage
+-      local dir; dir=$(instance_dir "$1"); shift
+-      instance_alive "$dir" || die "VM '$(basename "$dir")' is not running"
+-      if [ "''${1:-}" = "--" ]; then shift; fi
+-      guest_ssh "$dir" "$(remote_command "$dir" "$@")"
+-    }
+-
+-    cmd_mount() {
+-      local mode=rw
+-      if [ "''${1:-}" = --ro ]; then mode=ro; shift; fi
+-      [ "$#" -ge 2 ] && [ "$#" -le 3 ] || usage
+-      local dir path name
+-      dir=$(instance_dir "$1")
+-      instance_alive "$dir" || die "VM '$(basename "$dir")' is not running"
+-      path=$(realpath -e -- "$2") || die "no such directory: $2"
+-      [ -d "$path" ] || die "not a directory: $path"
+-      name=$(mount_name "''${3:-$(basename "$path")}")
+-      ! awk -F'\t' -v n="$name" '$1 == n { found = 1 } END { exit !found }' "$dir/mounts" \
+-        || die "'$name' is already mapped in $(basename "$dir"); give another NAME"
+-      mkdir -- "$dir/work/$name"
+-      if ! in_mount_namespace "$dir" ${bindDirectory} "$mode" "$path" "$dir/work/$name"; then
+-        rmdir -- "$dir/work/$name"
+-        die "could not map $path"
+-      fi
+-      printf '%s\t%s\t%s\n' "$name" "$mode" "$path" >> "$dir/mounts"
+-      echo "vm-run: $path -> ${workMount}/$name ($mode)" >&2
+-    }
+-
+-    cmd_umount() {
+-      [ "$#" -eq 2 ] || usage
+-      local dir name=$2
+-      dir=$(instance_dir "$1")
+-      instance_alive "$dir" || die "VM '$(basename "$dir")' is not running"
+-      awk -F'\t' -v n="$name" '$1 == n { found = 1 } END { exit !found }' "$dir/mounts" \
+-        || die "'$name' is not mapped in $(basename "$dir")"
+-      # A virtiofs server keeps open what the guest holds: the guest's own
+-      # mount of the directory (virtiofs announces each mapped directory as a
+-      # submount) and what it has looked up in it, which keeps the directory
+-      # busy. The guest unmounts it, failing while a guest process uses it,
+-      # and drops its clean caches to release the rest.
+-      local guest_path; guest_path=$(printf '%q' "${workMount}/$name")
+-      guest_ssh "$dir" "sudo sh -c 'if mountpoint -q $guest_path; then umount $guest_path; fi && sysctl -q vm.drop_caches=2'" </dev/null \
+-        || die "'$name' is in use in the guest (an open file or a working directory there)"
+-      in_mount_namespace "$dir" umount -- "$dir/work/$name" \
+-        || die "could not unmap '$name'"
+-      rmdir -- "$dir/work/$name"
+-      awk -F'\t' -v n="$name" '$1 != n' "$dir/mounts" > "$dir/mounts.new"
+-      mv -- "$dir/mounts.new" "$dir/mounts"
+-    }
+-
+-    cmd_ls() {
+-      # One table: each VM's row (id, state) followed by its mapped
+-      # directories' rows (path in the guest, mode, host path). column pads
+-      # a VM row's state to the mode column's width; awk drops that padding.
+-      local dir
+-      for dir in "$state_root"/*/; do
+-        [ -d "$dir" ] || continue
+-        dir=''${dir%/}
+-        local state=running
+-        instance_alive "$dir" || state=stopped
+-        printf '%s\t%s\n' "$(basename "$dir")" "$state"
+-        if [ -f "$dir/mounts" ]; then
+-          awk -F'\t' '{ printf "  ${workMount}/%s\t%s\t%s\n", $1, $2, $3 }' "$dir/mounts"
+-        fi
+-      done | column -t -s $'\t' -o '  ' | awk '{ sub(/ +$/, ""); print }'
+-    }
+-
+-    cmd_stop() {
+-      [ "$#" -eq 1 ] || usage
+-      local dir; dir=$(instance_dir "$1")
+-      if instance_alive "$dir"; then
+-        instance_kill "$dir"
+-        while instance_alive "$dir"; do sleep 0.2; done
+-      fi
+-      remove_instance_dir "$dir"
+-    }
+-
+-    # VM ids with their state, all of them or (with $1 = running) only the
+-    # running ones.
+-    complete_ids() {
+-      local dir state
+-      for dir in "$state_root"/*/; do
+-        [ -d "$dir" ] || continue
+-        dir=''${dir%/}
+-        state=running
+-        instance_alive "$dir" || state=stopped
+-        if [ "$1" = all ] || [ "$state" = running ]; then
+-          printf '%s\t%s\n' "$(basename "$dir")" "$state"
+-        fi
+-      done
+-    }
+-
+-    # `vm-run __complete WORD...`: WORD... are the words after `vm-run`, the
+-    # last one being typed (possibly empty). Prints one candidate per line as
+-    # value TAB description, or the single line @dirs where a directory goes,
+-    # or nothing where the word is free (a command, a NAME, a number).
+-    cmd_complete() {
+-      [ "$#" -ge 1 ] || return 0
+-      local -a w=("$@")
+-      local i=$(( $# - 1 ))
+-      if [ "$i" -eq 0 ]; then
+-        printf '%s\t%s\n' \
+-          ls "VMs and their mapped directories" \
+-          attach "another session in a running VM" \
+-          mount "map a directory into a running VM" \
+-          umount "unmap a directory" \
+-          stop "kill a VM" \
+-          templates "template names"
+-        printf '%s\n' "''${!runners[@]}" | sort | awk '{ print $0 "\tstart a VM from this template" }'
+-        return 0
+-      fi
+-      case ''${w[0]} in
+-        attach)
+-          if [ "$i" -eq 1 ]; then complete_ids running; fi ;;
+-        stop)
+-          if [ "$i" -eq 1 ]; then complete_ids all; fi ;;
+-        mount)
+-          local first=1
+-          if [ "''${w[1]}" = --ro ]; then first=2; fi
+-          if [ "$i" -eq 1 ]; then printf '%s\t%s\n' --ro "map read-only"; fi
+-          if [ "$i" -eq "$first" ]; then complete_ids running
+-          elif [ "$i" -eq $(( first + 1 )) ]; then echo @dirs
+-          fi ;;
+-        umount)
+-          if [ "$i" -eq 1 ]; then complete_ids running
+-          elif [ "$i" -eq 2 ] && [[ ''${w[1]} =~ ^[A-Za-z0-9._-]+$ ]] && [ -f "$state_root/''${w[1]}/mounts" ]; then
+-            awk -F'\t' '{ print $1 "\t" $3 }' "$state_root/''${w[1]}/mounts"
+-          fi ;;
+-        *)
+-          [ -n "''${runners[''${w[0]}]:-}" ] || return 0
+-          local j
+-          for (( j = 1; j < i; j++ )); do
+-            if [ "''${w[j]}" = -- ]; then return 0; fi
+-          done
+-          case ''${w[i-1]} in
+-            -p) echo @dirs ;;
+-            --cpus|--mem) ;;
+-            *) printf '%s\t%s\n' \
+-                 -p "map a directory (DIR or DIR:ro)" \
+-                 --cpus "number of vCPUs" \
+-                 --mem "memory, e.g. 8G" \
+-                 -- "the command to run" ;;
+-          esac ;;
+-      esac
+-    }
+-
+-    [ "$#" -ge 1 ] || usage
+-    case $1 in
+-      -h|--help) usage 0 ;;
+-      ls) shift; cmd_ls ;;
+-      attach) shift; cmd_attach "$@" ;;
+-      mount) shift; cmd_mount "$@" ;;
+-      umount) shift; cmd_umount "$@" ;;
+-      stop) shift; cmd_stop "$@" ;;
+-      templates) printf '%s\n' "''${!runners[@]}" | sort ;;
+-      __complete) shift; cmd_complete "$@" ;;
+-      *) cmd_run "$@" ;;
+-    esac
+-  '';
+-})
++pkgs.callPackage ../../../lib/completion { } (
++  pkgs.writeShellApplication {
++    name = "vm-run";
++    runtimeInputs = programs;
++    text = ''
++      exec ${python}/bin/python3 ${source}/_cli.py ${configuration} "$@"
++    '';
++    derivationArgs.passthru = {
++      inherit
++        configuration
++        source
++        python
++        namespaces
++        ;
++    };
++  }
++)
+diff --git a/modules/virtualization/vm-run/_namespaces.nix b/modules/virtualization/vm-run/_namespaces.nix
+new file mode 100644
+--- /dev/null
++++ b/modules/virtualization/vm-run/_namespaces.nix
+@@ -0,0 +1,112 @@
++# Linux workspace and egress setup, owned by the per-run policy process.
++{
++  lib,
++  pkgs,
++  guest,
++}:
++let
++  inherit (pkgs)
++    writeShellScript
++    bash
++    coreutils
++    gawk
++    iproute2
++    nftables
++    ;
++  util-linux = lib.getBin pkgs.util-linux;
++  nonPublic = import ../../../lib/non-public-addresses.nix;
++  # The owner's Xray FakeDNS specialisation uses the benchmarking range.
++  rejectedIpv4 = lib.remove "198.18.0.0/15" nonPublic.ipv4;
++  bindDirectory = writeShellScript "vm-run-bind-directory" ''
++    set -eu
++    mode=$1 source=$2 target=$3
++    if [ "$mode" = rw ]; then
++      exec ${util-linux}/bin/mount --bind -- "$source" "$target"
++    fi
++    staging=$(${coreutils}/bin/mktemp -d -- "$(${coreutils}/bin/dirname "$(${coreutils}/bin/dirname "$target")")/bind.XXXXXXXX")
++    cleanup() {
++      if ${util-linux}/bin/mountpoint -q -- "$staging"; then
++        ${util-linux}/bin/umount -- "$staging"
++      fi
++      ${coreutils}/bin/rmdir -- "$staging"
++    }
++    trap cleanup EXIT
++    ${util-linux}/bin/mount --bind -- "$source" "$staging"
++    ${util-linux}/bin/mount -o remount,bind,ro -- "$staging"
++    ${util-linux}/bin/mount --move -- "$staging" "$target"
++  '';
++
++  # Run as root in the prepared namespaces after pasta configures the uplink.
++  # Rejected: the non-public address ranges, and the destination of every
++  # route but the default one. pasta copies the host's routes for its
++  # outbound interface (--config-net), so those are the prefixes on the
++  # host's link and the networks reached through LAN gateways; on-link IPv6
++  # prefixes are global, so LAN devices have public addresses in them that
++  # no fixed range covers.
++  #
++  # Each route of `ip route show` starts with its destination, "default",
++  # or, for a multipath route, continues on lines starting with "nexthop".
++  # Any other line (a route type such as "unreachable") is a route this
++  # filter does not know how to read, so the start fails.
++  prepare = writeShellScript "vm-run-in-namespace" ''
++    set -euo pipefail
++    # An nft rule rejecting the destination of each non-default route of
++    # `ip -$1 route show`, matched as nft's $2 (ip or ip6) daddr.
++    route_rejects() {
++      ${iproute2}/bin/ip -"$1" route show | ${gawk}/bin/awk -v family="$2" '
++        $1 == "default" || $1 == "nexthop" { next }
++        $1 ~ /^[0-9A-Fa-f.:]+(\/[0-9]+)?$/ { print "add rule inet vm_run output " family " daddr " $1 " reject"; next }
++        { print "vm-run: cannot read route: " $0 > "/dev/stderr"; exit 1 }'
++    }
++    {
++      ${coreutils}/bin/cat <<'EOF'
++    table inet vm_run {
++      chain output {
++        type filter hook output priority filter; policy accept;
++        oifname "lo" accept
++        # RFC 4861 sections 7.1.1-7.1.2: link-layer neighbor discovery
++        # uses hop limit 255, including destinations rejected below.
++        ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
++        ip daddr ${guest.dns} meta l4proto { tcp, udp } th dport 53 accept
++        ip daddr { ${lib.concatStringsSep ", " rejectedIpv4} } counter reject
++        ip6 daddr { ${lib.concatStringsSep ", " nonPublic.ipv6} } reject
++      }
++    }
++    EOF
++      route_rejects 4 ip
++      route_rejects 6 ip6
++    } | ${nftables}/bin/nft -f -
++
++    exec ${inMountNamespace} "$@"
++  '';
++
++  # Root authority stays in this holder. Its stdin is the creator's lease;
++  # creator death closes the pipe and releases pasta and the namespace owner.
++  inMountNamespace = writeShellScript "vm-run-in-mount-namespace" ''
++    set -eu
++    control_directory=$1
++    mkdir "$VM_RUN_DIR/manager-mask"
++    # Install the mask before any VMM/helper can copy the mount namespace.
++    ${util-linux}/bin/mount --bind -- "$VM_RUN_DIR/manager-mask" "$control_directory"
++    ${util-linux}/bin/mount -o remount,bind,ro -- "$control_directory"
++    # The enclosing namespace is private. Only work propagates to child
++    # helper namespaces; virtiofsd makes its copy a slave, so it cannot send
++    # mount changes back (virtiofsd src/sandbox.rs, setup_mounts).
++    ${util-linux}/bin/mount --bind -- "$VM_RUN_DIR/work" "$VM_RUN_DIR/work"
++    ${util-linux}/bin/mount --make-shared -- "$VM_RUN_DIR/work"
++    while IFS=$'\t' read -r name mode path; do
++      ${bindDirectory} "$mode" "$path" "$VM_RUN_DIR/work/$name"
++    done < "$VM_RUN_DIR/mounts"
++  '';
++  # unshare execs this holder without a PID namespace or a proxy process.
++  holder = writeShellScript "vm-run-namespace-holder" ''
++    set -eu
++    exec -a "vm-run-holder:$1" ${bash}/bin/bash -c '
++      printf "ready\n"
++      while IFS= read -r _; do :; done
++    '
++  '';
++in
++{
++  inherit prepare bindDirectory holder;
++}
+diff --git a/modules/virtualization/vm-run/_qemu.nix b/modules/virtualization/vm-run/_qemu.nix
+deleted file mode 100644
+--- a/modules/virtualization/vm-run/_qemu.nix
++++ /dev/null
+@@ -1,86 +0,0 @@
+-# QEMU launch arguments and CPU policy for vm-run.
+-{ inputs }:
+-{
+-  config,
+-  lib,
+-  pkgs,
+-  ...
+-}:
+-let
+-  shares = config.vm-run.shares;
+-in
+-{
+-  warnings =
+-    lib.optional
+-      (
+-        !lib.hasInfix "QEMU hangs if memory is exactly 2GB" (
+-          builtins.readFile (inputs.microvm + "/lib/runners/qemu.nix")
+-        )
+-      )
+-      "_qemu.nix: upstream removed its exact-2-GiB warning; recheck issue #171 and remove the runtime memory guard and this warning when fixed.";
+-  microvm = {
+-    hypervisor = "qemu";
+-    # Per-run QEMU arguments, from the environment vm-run sets: the
+-    # vsock device for SSH, the run's public key as a systemd
+-    # credential, the shares, the memory, the CPU model, and the CPU
+-    # count when given (for repeated -cpu, -smp and -m QEMU takes the
+-    # later value). Devices are the virtio-mmio (`-device`)
+-    # variants on QEMU's `microvm` machine (x86_64), which has no
+-    # PCI bus, and PCI ones elsewhere (aarch64's `virt`).
+-    extraArgsScript =
+-      let
+-        bus = if config.microvm.qemu.machine == "microvm" then "device" else "pci";
+-        shareArgs = share: ''
+-          args+=" -chardev socket,id=${share.tag},path=${share.socket}"
+-          args+=" -device vhost-user-fs-${bus},chardev=${share.tag},tag=${share.tag}"
+-        '';
+-      in
+-      "${pkgs.writeShellScript "vm-run-qemu-args" ''
+-        set -e
+-        # The guest's CPU model, by host vendor: one of QEMU's named models, so
+-        # the guest sees the vendor (which KVM passes through anyway) and a name
+-        # every guest of that model shares, not the host's CPU. Both models are
+-        # old enough that current CPUs have all their features, and both include
+-        # the extensions binaries commonly require (AES-NI, PCLMULQDQ). On
+-        # aarch64, KVM needs the host model ("Named CPU models generally do not
+-        # work with KVM", QEMU docs/system/arm/cpu-features.rst), which the
+-        # runner already uses, so nothing is chosen.
+-        guest_cpu() {
+-          case $(uname -m) in
+-            x86_64) ;;
+-            aarch64) return 0 ;;
+-            *) echo "vm-run supports x86_64 and aarch64 hosts only" >&2; return 1 ;;
+-          esac
+-          local vendor
+-          vendor=$(awk -F': ' '$1 ~ /^vendor_id/ { print $2; exit }' /proc/cpuinfo)
+-          case $vendor in
+-            GenuineIntel) printf 'Skylake-Client-v4' ;;
+-            AuthenticAMD) printf 'EPYC-v4' ;;
+-            *) echo "no guest CPU model for vendor '$vendor'" >&2; return 1 ;;
+-          esac
+-        }
+-        cpu=$(guest_cpu)
+-        args="-device vhost-vsock-${bus},guest-cid=$VM_RUN_CID"
+-        args+=" -fw_cfg name=opt/io.systemd.credentials/vm-run.authorized_keys,file=$VM_RUN_DIR/key.pub"
+-        ${lib.concatMapStrings shareArgs shares}
+-        # virtiofsd maps the guest's memory, so it must be a shared
+-        # file mapping (virtiofsd README, "Running"), of the run's
+-        # memory size.
+-        mem=''${VM_RUN_MEM:-${toString config.microvm.mem}M}
+-        ${lib.optionalString (config.microvm.qemu.machine == "microvm") ''
+-          # microvm.nix issue #171: at exactly 2 GiB, the initrd and ACPI
+-          # tables can overlap. Runtime sizing bypasses its build-time warning.
+-          case $mem in
+-            2G|2048M)
+-              echo "vm-run: exactly 2 GiB is affected by microvm.nix issue #171; choose another memory size" >&2
+-              exit 1 ;;
+-          esac
+-        ''}
+-        args+=" -object memory-backend-memfd,id=vm-run-mem,share=on,size=$mem"
+-        args+=" -machine memory-backend=vm-run-mem -m $mem"
+-        if [ -n "$cpu" ]; then args+=" -cpu $cpu"; fi
+-        if [ -n "''${VM_RUN_CPUS:-}" ]; then args+=" -smp $VM_RUN_CPUS"; fi
+-        echo "$args"
+-      ''}";
+-  };
+-}
+diff --git a/modules/virtualization/vm-run/_service.nix b/modules/virtualization/vm-run/_service.nix
+new file mode 100644
+--- /dev/null
++++ b/modules/virtualization/vm-run/_service.nix
+@@ -0,0 +1,55 @@
++# One rootless session; all managed disposable processes share its lifetime.
++{ pkgs }:
++let
++  qemuConfiguration = pkgs.writeText "vm-run-qemu.conf" ''
++    stdio_handler = "file"
++    # Rootless namespace policy supplies confinement; no host MAC relabeling.
++    security_driver = "none"
++  '';
++  start = pkgs.writeShellScript "vm-run-libvirt" ''
++    set -eu
++    control_directory="$XDG_RUNTIME_DIR/libvirt"
++    export XDG_CONFIG_HOME="$RUNTIME_DIRECTORY/cfg"
++    export XDG_RUNTIME_DIR="$RUNTIME_DIRECTORY/run"
++    export XDG_CACHE_HOME="$RUNTIME_DIRECTORY/cache"
++    export XDG_DATA_HOME="$RUNTIME_DIRECTORY/data"
++    ${pkgs.coreutils}/bin/mkdir -p "$XDG_CONFIG_HOME/libvirt" "$XDG_RUNTIME_DIR" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
++    ${pkgs.coreutils}/bin/ln -sfn ${qemuConfiguration} "$XDG_CONFIG_HOME/libvirt/qemu.conf"
++    printf 'unix_sock_dir = "%s"\n' "$control_directory" > "$RUNTIME_DIRECTORY/virtqemud.conf"
++    # No host bus or display-based D-Bus autolaunch is needed for these VMs.
++    export DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME_DIRECTORY/no-session-bus"
++    export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$RUNTIME_DIRECTORY/no-system-bus"
++    exec ${pkgs.libvirt}/bin/virtqemud -f "$RUNTIME_DIRECTORY/virtqemud.conf" -p "$RUNTIME_DIRECTORY/daemon.pid"
++  '';
++in
++{
++  sockets.vm-run-libvirt = {
++    Unit.Description = "Rootless vm-run libvirt management socket";
++    Socket = {
++      ListenStream = "%t/libvirt/virtqemud-sock";
++      FileDescriptorName = "virtqemud.socket";
++      Service = "vm-run-libvirt.service";
++      SocketMode = "0600";
++      DirectoryMode = "0700";
++      RemoveOnStop = true;
++    };
++    Install.WantedBy = [ "sockets.target" ];
++  };
++  services.vm-run-libvirt = {
++    Unit = {
++      Description = "Rootless vm-run libvirt session";
++      Requires = [ "vm-run-libvirt.socket" ];
++      After = [ "vm-run-libvirt.socket" ];
++    };
++    Service = {
++      Type = "notify";
++      ExecStart = start;
++      RuntimeDirectory = "vm-run-libvirt";
++      RuntimeDirectoryMode = "0700";
++      # Upstream virtqemud uses process: these VMs must die with their manager.
++      # Rootless libvirt skips per-domain cgroups (domain_cgroup.c).
++      KillMode = "control-group";
++      Restart = "on-failure";
++    };
++  };
++}
+diff --git a/modules/virtualization/vm-run/vm-run.nix b/modules/virtualization/vm-run/vm-run.nix
+--- a/modules/virtualization/vm-run/vm-run.nix
++++ b/modules/virtualization/vm-run/vm-run.nix
+@@ -2,7 +2,7 @@
+ # ./_launcher.nix).
+ #
+ # Each template in `programs.vm-run.templates` is a NixOS module added to the
+-# guest base below and built into a microvm.nix runner. Templates live in
++# guest base below and built with microvm.nix. Templates live in
+ # ./templates, one file each.
+ { inputs, ... }:
+ {
+@@ -19,8 +19,7 @@
+       guestDefinition = import ./_guest.nix { inherit inputs pkgs; };
+       inherit (guestDefinition) guest virtiofsShares;
+ 
+-      # What the launcher needs from a template: the program that starts its
+-      # VM, its seed programs and its storage name.
++      # Nix owns guest artifacts; libvirt owns the VMM and share processes.
+       launcherTemplate =
+         name: template:
+         let
+@@ -31,39 +30,48 @@
+                 template
+               ];
+             }).config;
+-          # One virtiofsd per share, as the user QEMU runs as, in QEMU's
+-          # namespaces (so it sees the directories vm-run maps into `work`).
+-          # vm-run's namespaces already confine it, so it starts no sandbox
+-          # of its own. It exits when QEMU disconnects, and vm-run's stop
+-          # kills it with QEMU's process group. Each socket is waited for
+-          # (polled) before QEMU starts, as QEMU connects at startup.
+-          # --announce-submounts: the guest sees filesystems mounted inside a
+-          # share (the directories vm-run maps into `work`) as separate ones,
+-          # so their inode numbers do not collide.
+-          # The flags follow microvm.nix's own virtiofsd-run script.
+-          # Socket paths are relative, to the run directory, where both
+-          # virtiofsd and QEMU start.
+-          startVirtiofsd = share: ''
+-            ${lib.getExe pkgs.virtiofsd} --socket-path=${share.socket} \
+-              --shared-dir="${share.source}" --sandbox=none --cache=${share.cache} \
+-              --announce-submounts ${lib.optionalString share.posixAcl "--posix-acl --xattr"} \
+-              ${lib.optionalString share.readOnly "--readonly"} ${lib.escapeShellArgs share.extraArgs} &
+-            pid=$!
+-            until [ -S ${share.socket} ]; do
+-              kill -0 "$pid" 2>/dev/null || { echo "vm-run: virtiofsd for ${share.tag} exited" >&2; exit 1; }
+-              sleep 0.05
+-            done
+-          '';
++          m = guestConfig.microvm;
++          createVolumes =
++            (import (inputs.microvm + "/lib/volumes.nix") { inherit pkgs; }).createVolumesScript
++              m.volumes;
+         in
+         {
+-          runner = pkgs.writeShellScript "vm-run-${name}-start" ''
+-            set -eu
+-            ${lib.concatMapStrings startVirtiofsd (virtiofsShares guestConfig)}
+-            exec ${guestConfig.microvm.declaredRunner}/bin/microvm-run
+-          '';
+-          inherit (guestConfig.vm-run) seeds storage;
++          inherit (m)
++            vcpu
++            mem
++            machineId
++            kernelParams
++            ;
++          inherit (guestConfig.vm-run) storage internet;
++          seeds = map lib.getExe guestConfig.vm-run.seeds;
++          shares = virtiofsShares guestConfig;
++          arch = pkgs.stdenv.hostPlatform.qemuArch;
++          kernel = "${m.kernel}/${pkgs.linux.target}";
++          initrd = m.initrdPath;
++          machine = m.qemu.machine;
++          emulator = "${m.qemu.package}/bin/qemu-system-${pkgs.stdenv.hostPlatform.qemuArch}";
++          disks =
++            map
++              (volume: {
++                inherit (volume)
++                  image
++                  readOnly
++                  direct
++                  serial
++                  ;
++              })
++              (
++                lib.optional m.storeOnDisk {
++                  image = m.storeDisk;
++                  readOnly = true;
++                  direct = m.storeDiskDirect;
++                  serial = null;
++                }
++                ++ m.volumes
++              );
++          createVolumes = pkgs.writeShellScript "vm-run-${name}-volumes" createVolumes;
++        };
+ 
+-        };
+     in
+     {
+       options.programs.vm-run = {
+@@ -83,7 +91,10 @@
+           ".local/share/vm-run"
+         ];
+ 
++        systemd.user = import ./_service.nix { inherit pkgs; };
++
+         home.packages = [
++          pkgs.libvirt
+           (pkgs.callPackage ./_launcher.nix {
+             inherit guest;
+             templates = lib.mapAttrs launcherTemplate cfg.templates;

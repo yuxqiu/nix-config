@@ -1,0 +1,790 @@
+[
+  {
+    "backend": "qemu",
+    "repetition": 1,
+    "reports": [
+      {
+        "first_artifact_s": 0.566340714999999,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.114784,
+        "p95_ms": 0.136965,
+        "artifact_s": 0.23640132799999947,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1436811264,
+        "seconds": 3.004107,
+        "mbps": 3826.2585560367856,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 15.81401699059417,
+          "host_user": 0.19468597152792547,
+          "host_system": 15.619355978806185,
+          "remote_total": 32.864633489572164,
+          "remote_user": 0.8787341833464704,
+          "remote_system": 31.98589930622569
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 65.3372965573153,
+            "busiest_thread_percent": 65.3372965573153
+          },
+          "vmm": {
+            "cpu_percent": 172.0715062005632,
+            "busiest_thread_percent": 77.55686728750022
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 32.66864827865765,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 2624454656,
+        "seconds": 2.998942,
+        "mbps": 7001.01477387692,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.258623184403683,
+          "host_user": 0.43671025105778843,
+          "host_system": 12.821887942773587,
+          "remote_total": 9.59588384285327,
+          "remote_user": 0.09234455167145138,
+          "remote_system": 9.50356428970691
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 34.86053603492205,
+            "busiest_thread_percent": 34.86053603492205
+          },
+          "vmm": {
+            "cpu_percent": 214.8496866265763,
+            "busiest_thread_percent": 97.9061863108449
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 9.642275924552907,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1704655,
+        "p95_ms": 0.251786,
+        "artifact_s": 0.28096191699999906,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 1282801664,
+        "seconds": 3.000412,
+        "mbps": 3420.334711366306,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 12.696324122296213,
+          "host_user": 0.21993349023354877,
+          "host_system": 12.476365645299403,
+          "remote_total": 29.989572069944114,
+          "remote_user": 0.8464569782898095,
+          "remote_system": 29.14311509165431
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 60.70711187886035,
+            "busiest_thread_percent": 60.70711187886035
+          },
+          "vmm": {
+            "cpu_percent": 165.5872848403061,
+            "busiest_thread_percent": 75.26694765468459
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 29.613225306761148,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 2454192128,
+        "seconds": 2.998588,
+        "mbps": 6547.594075611589,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 13.8076098599953,
+          "host_user": 0.34486057098301,
+          "host_system": 13.46279923984818,
+          "remote_total": 9.440654706704295,
+          "remote_user": 0.11333384992638548,
+          "remote_system": 9.327345853215917
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 35.34290348204602,
+            "busiest_thread_percent": 35.34290348204602
+          },
+          "vmm": {
+            "cpu_percent": 214.77610577551042,
+            "busiest_thread_percent": 96.88404311162266
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 9.144667334515404,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 9.220882040041033,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13515,
+        "rss_kib": 15484,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 739670,
+        "rss_kib": 749036,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2191,
+        "rss_kib": 7708,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2505,
+        "rss_kib": 5088,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 9.822362733015325,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 14206,
+        "rss_kib": 16176,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 800552,
+        "rss_kib": 810184,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2174,
+        "rss_kib": 7708,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 2505,
+        "rss_kib": 5088,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "cloud-hypervisor",
+    "repetition": 1,
+    "reports": [
+      {
+        "first_artifact_s": 0.5266261709999993,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.1003095,
+        "p95_ms": 0.121177,
+        "artifact_s": 0.2972474589999994,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1313472512,
+        "seconds": 3.015596,
+        "mbps": 3484.4787219508185,
+        "retransmits": 2493,
+        "endpoint_cpu": {
+          "host_total": 3.327867624124165,
+          "host_user": 0.06370160862119997,
+          "host_system": 3.2642158018324854,
+          "remote_total": 3.4745115594221545,
+          "remote_user": 0.1141290180746604,
+          "remote_system": 3.3604074386027465
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 23.349614648691876,
+            "busiest_thread_percent": 23.349614648691876
+          },
+          "vmm": {
+            "cpu_percent": 52.84386473125004,
+            "busiest_thread_percent": 27.282181326366295
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "inner-passt": {
+            "cpu_percent": 24.33275631811048,
+            "busiest_thread_percent": 24.33275631811048
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 3.4409958429651186,
+            "busiest_thread_percent": 0.24578541735465131
+          }
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 1340997632,
+        "seconds": 2.999986,
+        "mbps": 3576.0103733817423,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 20.548518706234447,
+          "host_user": 0.5184484465406087,
+          "host_system": 20.029995321349357,
+          "remote_total": 5.911203723352006,
+          "remote_user": 0.04456485035533157,
+          "remote_system": 5.866638872996675
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 94.79539015929808,
+            "busiest_thread_percent": 94.79539015929808
+          },
+          "vmm": {
+            "cpu_percent": 197.26351424793884,
+            "busiest_thread_percent": 98.5080033509155
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "inner-passt": {
+            "cpu_percent": 98.5080033509155,
+            "busiest_thread_percent": 98.5080033509155
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 5.94018110658787,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.208391,
+        "p95_ms": 0.524253,
+        "artifact_s": 0.3896893430000006,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 2862350336,
+        "seconds": 3.001427,
+        "mbps": 7629.3052231488555,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 8.528416940831585,
+          "host_user": 0.0548787783489356,
+          "host_system": 8.47353816248265,
+          "remote_total": 9.221266567261226,
+          "remote_user": 0.3557155505044864,
+          "remote_system": 8.86555101675674
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 51.322913608973245,
+            "busiest_thread_percent": 51.322913608973245
+          },
+          "vmm": {
+            "cpu_percent": 134.47590344658855,
+            "busiest_thread_percent": 74.5169226437977
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "inner-passt": {
+            "cpu_percent": 55.76431959436516,
+            "busiest_thread_percent": 55.76431959436516
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 9.129556747750048,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 1306132480,
+        "seconds": 2.99998,
+        "mbps": 3483.0431669544464,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 20.354078472863268,
+          "host_user": 0.48171460620542944,
+          "host_system": 19.87241383186956,
+          "remote_total": 6.0751282384585386,
+          "remote_user": 0.16643502084812367,
+          "remote_system": 5.908718215360618
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 95.8772456916594,
+            "busiest_thread_percent": 95.8772456916594
+          },
+          "vmm": {
+            "cpu_percent": 199.26445840877514,
+            "busiest_thread_percent": 99.63222920438757
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "inner-passt": {
+            "cpu_percent": 99.3818969702057,
+            "busiest_thread_percent": 99.3818969702057
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 6.00797362036508,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 7.948725976981223,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13445,
+        "rss_kib": 15484,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 610790,
+        "rss_kib": 613792,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2266,
+        "rss_kib": 7844,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3368,
+        "rss_kib": 10312,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 12696,
+        "rss_kib": 14960,
+        "count": 1
+      }
+    },
+    "launch_to_artifact_s": 8.503284995967988,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 16426,
+        "rss_kib": 18464,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 631553,
+        "rss_kib": 662168,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2293,
+        "rss_kib": 7844,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3368,
+        "rss_kib": 10312,
+        "count": 2
+      },
+      "inner-passt": {
+        "pss_kib": 40355,
+        "rss_kib": 70232,
+        "count": 1
+      }
+    }
+  },
+  {
+    "backend": "tap",
+    "repetition": 1,
+    "reports": [
+      {
+        "first_artifact_s": 0.3381623100000004,
+        "artifact_bytes": 67108864
+      },
+      {
+        "http": "v4",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.092062,
+        "p95_ms": 0.120665,
+        "artifact_s": 2.4590092980000007,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v4-upload-p2"
+      },
+      {
+        "iperf": "v4-upload-p2",
+        "received_bytes": 1784414208,
+        "seconds": 3.016453,
+        "mbps": 4732.483371695166,
+        "retransmits": 30121,
+        "endpoint_cpu": {
+          "host_total": 6.473749614927332,
+          "host_user": 0.0585260687352845,
+          "host_system": 6.415298196789925,
+          "remote_total": 5.29217117223192,
+          "remote_user": 0.14990477238346844,
+          "remote_system": 5.14231618555831
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 38.956011940228365,
+            "busiest_thread_percent": 38.956011940228365
+          },
+          "vmm": {
+            "cpu_percent": 40.196649263165575,
+            "busiest_thread_percent": 21.58708941910744
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 5.45880422092372,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "start_test": "v4-download-p2"
+      },
+      {
+        "iperf": "v4-download-p2",
+        "received_bytes": 631898112,
+        "seconds": 2.999926,
+        "mbps": 1685.103197878881,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 8.852912399582657,
+          "host_user": 0.268770402883337,
+          "host_system": 8.584092039375363,
+          "remote_total": 2.594307845865843,
+          "remote_user": 0.03019630850128572,
+          "remote_system": 2.56406154347631
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 98.14186256868976,
+            "busiest_thread_percent": 98.14186256868976
+          },
+          "vmm": {
+            "cpu_percent": 365.5536547697409,
+            "busiest_thread_percent": 95.16786673327492
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 2.478329862845701,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "http": "v6",
+        "requests": 100,
+        "bytes": 12800,
+        "median_ms": 0.091633,
+        "p95_ms": 0.171887,
+        "artifact_s": 1.3393642660000005,
+        "artifact_bytes": 67108864
+      },
+      {
+        "start_test": "v6-upload-p2"
+      },
+      {
+        "iperf": "v6-upload-p2",
+        "received_bytes": 3995992064,
+        "seconds": 3.000608,
+        "mbps": 10653.819663214921,
+        "retransmits": 30795,
+        "endpoint_cpu": {
+          "host_total": 11.947563774142788,
+          "host_user": 0.29642690872615146,
+          "host_system": 11.651086886170518,
+          "remote_total": 10.551623069941643,
+          "remote_user": 0.16909452071264156,
+          "remote_system": 10.382678522196374
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 57.24275392596315,
+            "busiest_thread_percent": 57.24275392596315
+          },
+          "vmm": {
+            "cpu_percent": 64.49183630086678,
+            "busiest_thread_percent": 23.497025628997974
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "http-server": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 10.748639383477796,
+            "busiest_thread_percent": 0.2499683577552976
+          }
+        }
+      },
+      {
+        "start_test": "v6-download-p2"
+      },
+      {
+        "iperf": "v6-download-p2",
+        "received_bytes": 959840256,
+        "seconds": 2.999952,
+        "mbps": 2559.6149698395175,
+        "retransmits": 0,
+        "endpoint_cpu": {
+          "host_total": 14.056474763609906,
+          "host_user": 0.5354335902684965,
+          "host_system": 13.52106615974256,
+          "remote_total": 3.638292166552575,
+          "remote_user": 0.046411505854672755,
+          "remote_system": 3.591880660697902
+        },
+        "host_cpu": {
+          "outer-pasta": {
+            "cpu_percent": 97.52629738998365,
+            "busiest_thread_percent": 97.52629738998365
+          },
+          "vmm": {
+            "cpu_percent": 360.2300452961675,
+            "busiest_thread_percent": 94.56347316547783
+          },
+          "other": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "virtiofsd": {
+            "cpu_percent": 0.0,
+            "busiest_thread_percent": 0
+          },
+          "http-server": {
+            "cpu_percent": 0.2469020187088194,
+            "busiest_thread_percent": 0
+          },
+          "iperf-server": {
+            "cpu_percent": 3.4566282619234716,
+            "busiest_thread_percent": 0
+          }
+        }
+      },
+      {
+        "complete": true,
+        "failures": 0
+      }
+    ],
+    "ready_s": 5.754064093984198,
+    "idle_memory": {
+      "outer-pasta": {
+        "pss_kib": 13511,
+        "rss_kib": 15472,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 611934,
+        "rss_kib": 614756,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2268,
+        "rss_kib": 7784,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3321,
+        "rss_kib": 10052,
+        "count": 2
+      }
+    },
+    "launch_to_artifact_s": 6.109595141024329,
+    "loaded_memory": {
+      "outer-pasta": {
+        "pss_kib": 21379,
+        "rss_kib": 23340,
+        "count": 1
+      },
+      "vmm": {
+        "pss_kib": 675754,
+        "rss_kib": 678576,
+        "count": 1
+      },
+      "other": {
+        "pss_kib": 2268,
+        "rss_kib": 7784,
+        "count": 2
+      },
+      "virtiofsd": {
+        "pss_kib": 3321,
+        "rss_kib": 10052,
+        "count": 2
+      }
+    }
+  }
+]
