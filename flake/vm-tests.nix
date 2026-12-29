@@ -59,6 +59,9 @@
         nixosSpecialisation = (import ../modules/base/nixos/specialisation.nix).flake.modules.nixos.base;
         inherit (self'.packages) os-spec os-switch;
       };
+      # No VM.
+      checks.nix-bwrapper-permissions = pkgs.callPackage ../tests/nix-bwrapper-permissions.nix { };
+      checks.nix-bwrapper-forward-files = pkgs.callPackage ../tests/nix-bwrapper-forward-files.nix { };
       # vm-run/_namespaces.nix is a package file, not a module; `guest` holds
       # the values its helpers read.
       checks.vm-run-mounts = import ../tests/vm-run-mounts.nix {

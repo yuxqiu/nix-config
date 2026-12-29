@@ -71,7 +71,6 @@
         config.flake.modules.nixos.localsend
         config.flake.modules.nixos.fluxcast
         config.flake.modules.nixos.gpu-screen-recorder
-        config.flake.modules.nixos.flatpak
         config.flake.modules.nixos.cablegram
         config.flake.modules.nixos.nautilus
 
@@ -115,18 +114,30 @@
         config.flake.modules.homeManager.dms
         config.flake.modules.homeManager.nautilus
         config.flake.modules.homeManager.fluxcast
+        config.flake.modules.homeManager.gnome-calculator
         config.flake.modules.homeManager.fcitx5
+        config.flake.modules.homeManager.file-roller
+        config.flake.modules.homeManager.foliate
         config.flake.modules.homeManager.xcompose
-        config.flake.modules.homeManager.flatpak
         config.flake.modules.homeManager.handy
         config.flake.modules.homeManager.headup
         config.flake.modules.homeManager.cablegram
         config.flake.modules.homeManager.nogon
         config.flake.modules.homeManager.idescriptor
+        config.flake.modules.homeManager.inkscape
+        config.flake.modules.homeManager.libreoffice
+        config.flake.modules.homeManager.livecaptions
+        config.flake.modules.homeManager.localsend
         config.flake.modules.homeManager.loupe
+        config.flake.modules.homeManager.mpv
         config.flake.modules.homeManager.niri
+        config.flake.modules.homeManager.nix-bwrapper
         config.flake.modules.homeManager.obs
+        config.flake.modules.homeManager.pinta
+        config.flake.modules.homeManager.rnote
         config.flake.modules.homeManager.slack
+        config.flake.modules.homeManager.snapshot
+        config.flake.modules.homeManager.video-trimmer
         config.flake.modules.homeManager.zoom
         config.flake.modules.homeManager.pointer
         config.flake.modules.homeManager.quicksnip

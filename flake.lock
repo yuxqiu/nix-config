@@ -559,19 +559,27 @@
         "type": "github"
       }
     },
-    "nix-flatpak": {
+    "nix-bwrapper": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nuschtosSearch": [],
+        "sscli": [],
+        "treefmt-nix": []
+      },
       "locked": {
-        "lastModified": 1791644091,
-        "narHash": "sha256-nw4/Nzl13+A45km82FF4rXo9O7fGfXNk98UqyTRozog=",
-        "owner": "gmodena",
-        "repo": "nix-flatpak",
-        "rev": "7c7c1739cf476c2f85642f441f967cd91f479d2c",
+        "lastModified": 1797330368,
+        "narHash": "sha256-vH1yUSJudokpp13BcRW/P9x2gRMQfEMtiLJJbwjDXKM=",
+        "owner": "Naxdy",
+        "repo": "nix-bwrapper",
+        "rev": "0d62c9ebb1aa9a5387d737e950eeeaab38bfe0f9",
         "type": "github"
       },
       "original": {
-        "owner": "gmodena",
-        "ref": "v0.8.0",
-        "repo": "nix-flatpak",
+        "owner": "Naxdy",
+        "ref": "v1.6.0",
+        "repo": "nix-bwrapper",
         "type": "github"
       }
     },
@@ -855,7 +863,7 @@
         "llm-agents-nix": "llm-agents-nix",
         "microvm": "microvm",
         "multiverse": "multiverse",
-        "nix-flatpak": "nix-flatpak",
+        "nix-bwrapper": "nix-bwrapper",
         "nix-index-database": "nix-index-database",
         "nix-secrets": "nix-secrets",
         "nix-update-git": "nix-update-git",

@@ -75,7 +75,14 @@
     multiverse.url = "github:fzakaria/nixpkgs-multiverse";
 
     # Linux
-    nix-flatpak.url = "github:gmodena/nix-flatpak?ref=v0.8.0";
+    nix-bwrapper = {
+      url = "github:Naxdy/nix-bwrapper?ref=v1.6.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+      # Only its docs, formatter and secrets option (unused here) read these.
+      inputs.nuschtosSearch.follows = "";
+      inputs.sscli.follows = "";
+      inputs.treefmt-nix.follows = "";
+    };
     dms = {
       url = "github:duxlabs-dev/dux-shell";
       inputs.nixpkgs.follows = "nixpkgs";

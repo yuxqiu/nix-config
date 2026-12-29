@@ -88,7 +88,7 @@ next reboot.**
 
 - What code running as the user changes in kept paths survives reboots.
 - Several kept paths hold state that runs code or picks routes: agent
-  settings and plugins, the Firefox profile, Flatpak apps, Steam games, and
+  settings and plugins, the Firefox profile, Steam games, and
   Docker images. That state is trusted with its program (see *Owner
   responsibilities*).
 - Kept paths are narrowed to data where that is cheap, as for ssh
@@ -113,10 +113,24 @@ Hostile input can still break trusted software. Two things matter: how much
 untrusted input an app parses, and whether the app has its own sandbox.
 
 - Browsers rely on their own sandbox.
-- Not hardened yet. Candidates if exposure grows:
-  - always-connected proprietary apps (chat, video calls);
-  - apps that accept files from the network;
-  - viewers for downloaded documents and images.
+- Chosen desktop apps on cedrus run in a sandbox
+  (`modules/desktop/nix-bwrapper/`): chat and video calls, and viewers and
+  editors for documents, images and videos. An app sees its own data, the files
+  opened with it, and the folders and devices its module grants.
+  - Loupe, LibreOffice, Inkscape and File Roller get the whole folder of an
+    opened file, to read and write, until the session ends; not the home
+    directory, a hidden folder or another user's, whose files are shared alone.
+    A document that
+    takes one over reaches everything in that folder, such as a repository's
+    Git hooks.
+  - Every app shares the host's kernel, and gets the GPU and the desktop portals.
+  - An app with the network (Slack, Zoom, OBS, LocalSend) shares the host's: it
+    reaches local services and the tailnet.
+  - Image decoders in Loupe, Snapshot and File Roller cannot open the user's
+    files. Foliate renders books without a second sandbox
+    inside; it has no network.
+- Not sandboxed: every other app started in the session, such as sioyek, the
+  default PDF viewer. Untrusted PDFs belong in Folio.
 
 ### Owner responsibilities
 
