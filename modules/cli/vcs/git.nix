@@ -83,6 +83,8 @@
           "**/.pytest_cache"
           "**/.dev"
           "**/.logs"
+          # Where agents put a project's worktrees (modules/dev/ai/agents/agents-md.nix).
+          "**/.worktrees/"
         ];
       };
 

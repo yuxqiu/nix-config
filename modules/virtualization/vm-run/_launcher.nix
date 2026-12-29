@@ -118,7 +118,8 @@ callPackage ../../../lib/completion { } (writeShellApplication {
                                             run COMMAND (default: a login shell); each DIR
                                             appears at ${workMount}/<its name>, the session starts
                                             in the first; SIZE as QEMU's -m takes it (8G);
-                                            -A forwards your SSH agent to this session
+                                            -A forwards your SSH agent to this session;
+                                            anything else made in ${workMount} is deleted with the VM
            vm-run attach [-A] <id> [-- COMMAND...]
                                             another session in a running VM
            vm-run mount [--ro] <id> DIR [NAME]   map DIR into a running VM at ${workMount}/NAME
@@ -197,16 +198,30 @@ callPackage ../../../lib/completion { } (writeShellApplication {
     # Delete instance dir $1 once its VM is gone. The mapped directories are
     # mounted only inside the VM's mount namespace, so here their mount
     # points are empty; rmdir, rather than a recursive delete, makes sure no
-    # mapped directory's files could ever be removed.
+    # mapped directory's files could ever be removed. Everything else in
+    # `work` is what the guest made at the top of ${workMount} itself, not
+    # in a mapped directory: it belongs to the run, which is ephemeral, and
+    # goes with it. -xdev and --one-file-system: neither find nor rm crosses
+    # into a filesystem mounted below.
     remove_instance_dir() {
       local dir=$1
       if [ -d "$dir/work" ]; then
-        # find, not a glob: names may start with a dot (-p ~/.dotfiles).
-        find "$dir/work" -mindepth 1 -maxdepth 1 -exec rmdir -- {} + \
-          || die "a mount point in $dir/work is not empty; leaving $dir in place"
-        rmdir -- "$dir/work"
+        local name
+        if [ -f "$dir/mounts" ]; then
+          while IFS= read -r name; do
+            # Absent when `unmount` stopped between its rmdir and its record.
+            [ -d "$dir/work/$name" ] || continue
+            rmdir -- "$dir/work/$name" \
+              || die "mapped directory $dir/work/$name is not empty; leaving $dir in place"
+          done < <(awk -F'\t' '{ print $1 }' "$dir/mounts")
+        fi
+        # A directory the guest made read-only (a Go module cache) cannot be
+        # emptied until it is writable again.
+        find "$dir/work" -xdev -type d ! -perm -u+w -exec chmod u+w -- {} +
+        rm -rf --one-file-system -- "$dir/work" \
+          || die "could not delete what the guest left in $dir/work; leaving $dir in place"
       fi
-      rm -rf -- "$dir"
+      rm -rf --one-file-system -- "$dir"
     }
 
     # The EXIT trap of a run: stop its VM and delete its directory.

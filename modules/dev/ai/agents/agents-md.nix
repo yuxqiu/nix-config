@@ -29,6 +29,7 @@ let
     - Prefer failing loudly (explicit errors, assertions, checks) over silent fallbacks or workarounds.
     - When the user rejects an approach, don't retry a variant of it; ask what direction they want.
     - When removing a feature or tool, remove it completely (packages, config, references, docs), not just disable it.
+    - A git worktree of a project goes inside the project, under `.worktrees/<name>` (git ignores `.worktrees/` everywhere): `git worktree add .worktrees/<name> <branch>`. Never put it next to the project (`../<name>`): in a VM only the mapped project folder is kept.
 
     ## Factual Accuracy
 
