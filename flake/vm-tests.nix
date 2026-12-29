@@ -59,12 +59,17 @@
         nixosSpecialisation = (import ../modules/base/nixos/specialisation.nix).flake.modules.nixos.base;
         inherit (self'.packages) os-spec os-switch;
       };
-      # vm-run/_namespaces.nix is a package file, not a module; its bind
-      # helper reads none of the `guest` values.
+      # vm-run/_namespaces.nix is a package file, not a module; `guest` holds
+      # the values its helpers read.
       checks.vm-run-mounts = import ../tests/vm-run-mounts.nix {
         inherit pkgs;
-        vmRunBind =
-          (pkgs.callPackage ../modules/virtualization/vm-run/_namespaces.nix { guest = { }; }).bind;
+        vmRunNamespaces = pkgs.callPackage ../modules/virtualization/vm-run/_namespaces.nix {
+          guest = {
+            dns = "169.254.1.1";
+            uid = 1000;
+            gid = 100;
+          };
+        };
       };
     };
 }

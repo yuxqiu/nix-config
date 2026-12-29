@@ -160,8 +160,11 @@ in
       -- ${inNetworkNamespace} "$runner"
   '';
 
-  # join RUN_DIR COMMAND...: run COMMAND in the run's mount namespace, as
-  # root of its user namespace, through the run's holder.
+  # join RUN_DIR COMMAND...: run COMMAND in the run's mount and PID
+  # namespaces, as root of its user namespace, through the run's holder.
+  # pasta makes the PID namespace, and /proc in the mount namespace is that
+  # one's: from outside it /proc/self is missing, and `umount --lazy` and
+  # findmnt cannot read the mounts.
   join = lib.getExe (writeShellApplication {
     name = "vm-run-join";
     runtimeInputs = [
@@ -173,7 +176,7 @@ in
       dir=$1; shift
       for pid in $(pgrep -f -- "^vm-run-holder:"); do
         if [ "$(tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | head -n 1)" = "vm-run-holder:$dir" ]; then
-          exec nsenter -t "$pid" -U -m --preserve-credentials -- "$@"
+          exec nsenter -t "$pid" -U -m -p --preserve-credentials -- "$@"
         fi
       done
       echo "vm-run: no mount helper for $(basename "$dir"); is it running?" >&2

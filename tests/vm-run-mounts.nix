@@ -5,12 +5,15 @@
 # which locks the inherited mounts to their parent. The helper must map the
 # directory with them, read-write or read-only on every mount, refuse a
 # read-only mapping it cannot make read-only throughout, and the launcher's
-# lazy unmount must detach the whole mapping.
+# lazy unmount must detach the whole mapping. The last subtest maps and unmaps
+# in a running VM's namespaces, made and joined by vm-run's own helpers.
 {
   pkgs,
-  vmRunBind,
+  # _namespaces.nix's `bind`, `enter` and `join`.
+  vmRunNamespaces,
 }:
 let
+  vmRunBind = vmRunNamespaces.bind;
   user = "alice";
   home = "/home/${user}";
   source = "${home}/source";
@@ -35,13 +38,19 @@ let
         }
         $1"
   '';
+
+  # Stands in for the VM: keeps the run's namespaces alive.
+  idleRunner = pkgs.writeShellScript "idle-runner" "exec ${pkgs.coreutils}/bin/sleep infinity";
 in
 pkgs.testers.runNixOSTest {
   name = "vm-run-mounts";
   # Measured 62 s under KVM; TCG is about four times slower.
   globalTimeout = 300;
 
-  nodes.machine.users.users.${user}.isNormalUser = true;
+  nodes.machine = {
+    users.users.${user}.isNormalUser = true;
+    systemd.targets.multi-user.wants = [ "network-online.target" ];
+  };
 
   testScript = ''
     import shlex
@@ -99,5 +108,23 @@ pkgs.testers.runNixOSTest {
             "! compgen -G '${run}/bind.*'"
         )
         assert "could not make every mapped filesystem read-only" in out, out
+
+    with subtest("directories are mapped and unmapped in a running VM's namespaces, as vm-run mount and umount do"):
+        machine.wait_for_unit("network-online.target")
+        machine.succeed("install -o ${user} /dev/null ${run}/mounts")
+        machine.succeed(
+            "systemd-run --unit=vm-run-idle --uid=${user} --setenv=VM_RUN_DIR=${run} "
+            "${vmRunNamespaces.enter} 127.0.0.1 ${idleRunner}"
+        )
+        machine.wait_until_succeeds("pgrep -f '^vm-run-holder:${run}'", timeout=60)
+
+        def join(command):
+            return machine.succeed(f"runuser -u ${user} -- ${vmRunNamespaces.join} ${run} {command}")
+
+        for mode in ("rw", "ro"):
+            join(f"${vmRunBind} {mode} ${source} ${target}")
+            assert join("cat ${target}/nested/sentinel").strip() == "nested"
+            join("umount --lazy -- ${target}")
+            assert join("ls -A ${target}").strip() == ""
   '';
 }
