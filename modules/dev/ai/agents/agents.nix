@@ -14,11 +14,13 @@
     mattpocock-skills
     multi-agent-research
     harness
+    acpx
     agent-browser
     antigravity
     claude
     codex
     devin
+    feynman
     freebuff
     opencode
   ];

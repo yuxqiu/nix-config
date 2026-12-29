@@ -547,6 +547,11 @@ Expected Stylix warnings:
 - Stylix still sets the ignored `programs.opencode.tui.theme`. Its OpenCode warning stays, by the user's choice.
 - Stylix's deprecated Rofi font assignment can also warn, even with `programs.rofi.enable = false`. Home Manager generates no Rofi package or config in this configuration.
 
+## Feynman and acpx
+
+- Feynman: `feynman model login` once, then `feynman lit "topic"`. Optional: `feynman alpha login` for alphaXiv. Start it in a project folder: it creates `outputs/`, `papers/` and `notes/` there.
+- acpx: `acpx claude exec "prompt"` for one run; `acpx codex sessions new`, then `acpx codex "prompt"` for a session. It uses each agent's existing login. Set up here: `claude`, `codex`, `antigravity`, `opencode`, `devin`.
+
 ## Commit generation
 
 `opencodecommit` reports `opencodecommit: using provider/model` before every attempt. If Git rejects a generated commit, `opencodecommit` prints the original generated message after Git's diagnostics, for manual reuse.
