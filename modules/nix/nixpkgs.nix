@@ -4,10 +4,45 @@
   inputs,
   ...
 }:
+let
+  # Overlays every package set gets, the multiverse's included.
+  baseOverlays = [
+    inputs.nix-vscode-extensions.overlays.default
+  ];
+
+  # multiverse.lock (nixpkgs-multiverse's lock format, `mvs lock`): packages
+  # taken from an older nixpkgs revision because cache.nixos.org lacks
+  # nixpkgs' build of them (it failed, or Hydra did not build it). Pinned by
+  # hand; `prune-pins` (modules/nix/os.nix, run by os-update) removes each
+  # pin once cache.nixos.org has nixpkgs' own build of it.
+  #
+  # The pinned packages come from baseOverlays only: with this overlay in
+  # them, a pinned package would resolve to itself.
+  #
+  # A pin's name is an attribute path, as readLock resolves it
+  # (`pkgsStatic.qemu-user`): the overlay replaces the package at that path
+  # and keeps the rest of the set it is in.
+  pinsOverlay =
+    final: prev:
+    let
+      pins = inputs.multiverse.lib.readLock {
+        inherit (final.stdenv.hostPlatform) system;
+        inherit (config.nixpkgs) config;
+        overlays = baseOverlays;
+        file = ../../multiverse.lock;
+      };
+      updates = lib.mapAttrsToList (name: pinned: {
+        path = lib.splitString "." name;
+        update = _: pinned;
+      }) pins;
+      updated = lib.updateManyAttrsByPath updates prev;
+    in
+    lib.genAttrs (lib.unique (map (u: lib.head u.path) updates)) (name: updated.${name});
+in
 {
   # The nixpkgs config and overlays of every package set this flake builds:
-  # perSystem `pkgs` (flake packages, apps, checks), the NixOS systems, their
-  # Home Manager users, and the multiverse.
+  # perSystem `pkgs` (flake packages, apps, checks), the NixOS systems and
+  # their Home Manager users.
   options.nixpkgs = {
     config = lib.mkOption {
       type = lib.types.attrsOf lib.types.anything;
@@ -21,25 +56,15 @@
 
   config.nixpkgs = {
     config.allowUnfree = true;
-    overlays = [
-      inputs.nix-vscode-extensions.overlays.default
-    ];
+    overlays = baseOverlays ++ [ pinsOverlay ];
   };
 
   config.perSystem =
     { system, ... }:
     {
-      _module.args = {
-        pkgs = import inputs.nixpkgs {
-          inherit system;
-          inherit (config.nixpkgs) config overlays;
-        };
-        # Every version of every nixpkgs package, as the `mv` special argument
-        # of NixOS and Home Manager modules (e.g. `mv.versions.<pkg>`).
-        mv = inputs.multiverse.lib.mkMultiverse {
-          inherit system;
-          inherit (config.nixpkgs) config overlays;
-        };
+      _module.args.pkgs = import inputs.nixpkgs {
+        inherit system;
+        inherit (config.nixpkgs) config overlays;
       };
     };
 }

@@ -10,12 +10,106 @@
         name = "os-update";
         runtimeInputs = [
           pkgs.flake-edit
-          inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.nix-update-git
+          config.programs.nix-update-git.package
+          prune-pins
         ];
         text = ''
           flake-edit follow
-          nix-update-git -u . --rules all
+          nix-update-git update --rule all .
           nix flake update
+          prune-pins
+        '';
+      };
+
+      # Removes each pin of multiverse.lock (see modules/nix/nixpkgs.nix)
+      # whose package nixpkgs builds again: cache.nixos.org has nixpkgs' own
+      # build of it, at the locked nixpkgs, for every host system it is
+      # available on. Hydra fills that cache, so a cached path means the build
+      # passed. Run from the flake root, after the lock is updated.
+      prune-pins = pkgs.writeShellApplication {
+        name = "prune-pins";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.curl
+          pkgs.jq
+          inputs.multiverse.packages.${pkgs.stdenv.hostPlatform.system}.mvs
+        ];
+        text = ''
+          pins_file=multiverse.lock
+          if [ ! -f "$pins_file" ]; then
+            echo "prune-pins: no $pins_file here; run it from the flake root" >&2
+            exit 1
+          fi
+          names="$(jq -c '.pins | keys' "$pins_file")"
+          if [ "$names" = "[]" ]; then
+            exit 0
+          fi
+
+          systems="$(nix eval --json .#nixosConfigurations --apply \
+            'cs: builtins.attrNames (builtins.listToAttrs (map (c: { name = c.pkgs.stdenv.hostPlatform.system; value = null; }) (builtins.attrValues cs)))' \
+            | jq -r '.[]')"
+
+          # Per system and pin: nixpkgs' output path at the locked nixpkgs
+          # (plain config, as Hydra builds it), "unavailable" when the
+          # package does not support the system, or "unevaluable" (marked
+          # broken, unfree, removed). A pin's name is an attribute path
+          # (`pkgsStatic.qemu-user`), as in modules/nix/nixpkgs.nix.
+          paths="{}"
+          for system in $systems; do
+            system_paths="$(nix eval --json --inputs-from . "nixpkgs#legacyPackages.$system" --apply "
+              p: builtins.listToAttrs (map (n: {
+                name = n;
+                value =
+                  let pkg = p.lib.attrByPath (p.lib.splitString \".\" n) null p; in
+                  if pkg == null then \"unevaluable\"
+                  else if !(p.lib.meta.availableOn p.stdenv.hostPlatform pkg) then \"unavailable\"
+                  else let r = builtins.tryEval pkg.outPath; in if r.success then r.value else \"unevaluable\";
+              }) (builtins.fromJSON '''$names'''))
+            ")"
+            paths="$(jq -c --arg s "$system" --argjson p "$system_paths" '. + {($s): $p}' <<<"$paths")"
+          done
+
+          drop=()
+          for name in $(jq -r '.[]' <<<"$names"); do
+            cached_somewhere=false
+            keep_because=""
+            for system in $systems; do
+              path="$(jq -r --arg s "$system" --arg n "$name" '.[$s][$n]' <<<"$paths")"
+              case "$path" in
+                unavailable) continue ;;
+                unevaluable)
+                  keep_because="nixpkgs' $name does not evaluate on $system"
+                  break
+                  ;;
+              esac
+              hash="$(basename "$path" | cut -c1-32)"
+              status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://cache.nixos.org/$hash.narinfo" || true)"
+              case "$status" in
+                200) cached_somewhere=true ;;
+                404)
+                  keep_because="$system build $path is not on cache.nixos.org"
+                  break
+                  ;;
+                *)
+                  echo "prune-pins: cache.nixos.org answered '$status' for $path; nothing changed" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+            if [ -z "$keep_because" ] && [ "$cached_somewhere" = false ]; then
+              keep_because="$name is available on none of: $systems"
+            fi
+            if [ -z "$keep_because" ]; then
+              echo "prune-pins: dropping $name: nixpkgs' build is cached"
+              drop+=("$name")
+            else
+              echo "prune-pins: keeping $name ($keep_because)"
+            fi
+          done
+
+          for name in "''${drop[@]}"; do
+            mvs lock rm --file "$pins_file" "$name" > /dev/null
+          done
         '';
       };
 

@@ -29,7 +29,7 @@ copy one, check what it reads from outside itself:
 | What it reads | Where it comes from | What to do |
 | --- | --- | --- |
 | `config.identity`, `config.tailnet` | `globals/` | Replace them with your own values. |
-| `inputs.*` (captured from the outer function) and `mv` (pinned package versions, passed as a special argument) | Flake inputs of this repo | See `flake.nix`. |
+| `inputs.*` (captured from the outer function) | Flake inputs of this repo | See `flake.nix`. |
 | Options without a default (for example, `programs.geminicommit.configFile`) | Your config | Set them. |
 | `persistence.directories`, `persistence.files` | `modules/base/ephemeral-root.nix` | These list the state the module keeps on hosts whose root is wiped at boot ([docs/ephemeral-root.md](docs/ephemeral-root.md)). Without that module they do nothing. Drop them if you copy the module elsewhere. |
 

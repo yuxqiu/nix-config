@@ -69,11 +69,8 @@
     lib.mapAttrs (
       name: cfg:
       withSystem cfg.system (
-        { pkgs, mv, ... }:
+        { pkgs, ... }:
         inputs.nixpkgs.lib.nixosSystem {
-          specialArgs = {
-            inherit mv;
-          };
           # Every host gets the flake-wide facts (generic.base), the flake's
           # per-system pkgs (built from config.nixpkgs in
           # modules/nix/nixpkgs.nix), and its secrets file
@@ -100,7 +97,6 @@
               imports = cfg.homeManager.modules;
               home.stateVersion = cfg.homeManager.stateVersion;
             };
-            home-manager.extraSpecialArgs = { inherit mv; };
             # Home Manager evaluates its own nixpkgs, so the facts and the
             # nixpkgs config are passed in again. Not useGlobalPkgs: Stylix's
             # Home Manager module adds nixpkgs overlays, which that refuses.

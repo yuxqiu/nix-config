@@ -1,17 +1,11 @@
 { inputs, ... }:
 {
-  flake.modules.homeManager.quicksnip =
-    {
-      pkgs,
-      ...
-    }:
-    {
-      home.packages = [ inputs.quicksnip.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+  flake.modules.homeManager.quicksnip = {
+    imports = [ inputs.quicksnip.homeManagerModules.default ];
 
-      # QuickSnip reads $XDG_CONFIG_HOME/quickshell/QuickSnip/settings.json
-      # (shell.qml); the package passes its QML directory to quickshell with -p,
-      # so this directory holds only the settings.
-      xdg.configFile."quickshell/QuickSnip/settings.json".text = builtins.toJSON {
+    programs.quicksnip = {
+      enable = true;
+      settings = {
         Search = {
           engine = "google";
           open_in = "newtab";
@@ -40,10 +34,11 @@
           class = "firefox";
         };
       };
-
-      wayland.windowManager.niri.settings.binds."Mod+E" = {
-        _props.hotkey-overlay-title = "QuickSnip";
-        spawn = "quicksnip";
-      };
     };
+
+    wayland.windowManager.niri.settings.binds."Mod+E" = {
+      _props.hotkey-overlay-title = "QuickSnip";
+      spawn = "quicksnip";
+    };
+  };
 }

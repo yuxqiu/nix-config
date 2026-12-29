@@ -30,9 +30,6 @@ assert lib.assertMsg (nameClashes == [ ])
   perSystem =
     { pkgs, system, ... }:
     let
-      # Packaged by its own flake; exported so every consumer names it the
-      # same way as the packages below.
-      nix-update-git = inputs.nix-update-git.packages.${system}.default;
       # disko-install from the disko input the hosts use, rather than
       # nixpkgs' release of it, so os-flash formats with the same disko
       # that generates the hosts' mounts.
@@ -91,7 +88,7 @@ assert lib.assertMsg (nameClashes == [ ])
     in
     {
       packages = lib.genAttrs packageNames (name: scope.${name}) // {
-        inherit disko nix-update-git;
+        inherit disko;
       };
     };
 }

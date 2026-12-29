@@ -29,7 +29,7 @@
       inputs.systems.follows = "systems";
     };
     sshure = {
-      url = "github:yuxqiu/sshure?ref=v0.1.5";
+      url = "github:yuxqiu/sshure?ref=v0.1.6";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rust-overlay.follows = "rust-overlay";
       inputs.home-manager.follows = "home-manager";
@@ -48,7 +48,7 @@
       flake = false;
     };
     nix-update-git = {
-      url = "github:yuxqiu/nix-update-git?ref=v0.7.0";
+      url = "github:yuxqiu/nix-update-git?ref=v0.8.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     llm-agents-nix = {
@@ -109,7 +109,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     quillway = {
-      url = "github:yuxqiu/quillway?ref=v0.1.8";
+      url = "github:yuxqiu/quillway?ref=v0.1.9";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rust-overlay.follows = "rust-overlay";
     };
@@ -118,11 +118,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     headup = {
-      url = "github:yuxqiu/headup?ref=v0.5.2";
+      url = "github:yuxqiu/headup?ref=v0.5.3";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     cablegram = {
-      url = "github:yuxqiu/cablegram?ref=v0.3.0";
+      url = "github:yuxqiu/cablegram?ref=v0.3.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Rex publishes prebuilt binaries only, as one flake per release channel
