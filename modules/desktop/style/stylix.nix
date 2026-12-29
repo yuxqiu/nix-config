@@ -15,6 +15,15 @@
         base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
         polarity = "dark";
 
+        # No GNOME Shell runs here. The gnome-shell flake input this target
+        # builds its theme from is not fetched (flake.nix).
+        targets.gnome.enable = false;
+
+        # This target patches the gtksourceview packages, so everything that
+        # depends on them (Inkscape, GNOME Calculator) misses cache.nixos.org
+        # and compiles locally.
+        targets.gtksourceview.enable = false;
+
         fonts = {
           sansSerif = {
             package = pkgs.fira;

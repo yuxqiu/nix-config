@@ -27,6 +27,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.flake-parts.follows = "flake-parts";
       inputs.systems.follows = "systems";
+      # Only Stylix's GNOME Shell theme reads this input; that target is off
+      # (modules/desktop/style/stylix.nix), so it is never fetched.
+      inputs.gnome-shell.follows = "";
     };
     sshure = {
       url = "github:yuxqiu/sshure?ref=v0.1.6";
@@ -48,7 +51,7 @@
       flake = false;
     };
     nix-update-git = {
-      url = "github:yuxqiu/nix-update-git?ref=v0.8.0";
+      url = "github:yuxqiu/nix-update-git?ref=v0.8.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     llm-agents-nix = {
