@@ -184,7 +184,7 @@
       "margin": 0,
       "bottomGap": 0,
       "transparency": 0.4,
-      "followInterfaceStyle": false,
+      "followInterfaceStyle": true,
       "autoHide": true,
       "smartAutoHide": false,
       "useOverlayLayer": false,
@@ -249,6 +249,8 @@
   "m3ElevationEnabled": true,
   "barElevationEnabled": false,
   "blurEnabled": true,
+  "foregroundLayerTransparency": 0.6,
+  "blurLayerOutlineOpacity": 0.12,
   "blurBorderSeeded": true,
   "controlCenterColumns": 8,
   "controlCenterWidgets": [

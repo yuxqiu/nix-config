@@ -6,7 +6,7 @@
         passes = 4;
         offset = 5;
         noise = 0.03;
-        saturation = 1.0;
+        saturation = 1.5;
       };
 
       _children = lib.mkAfter [

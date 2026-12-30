@@ -112,15 +112,18 @@
               }
             ])
 
-            # The bar reserves its space, so only wallpaper sits under it;
-            # non-xray blur would just bleed in adjacent windows. The dock is
-            # left out: with auto-hide it reserves nothing and overlaps windows.
-            # Ordered after the top/overlay xray=false rule in
+            # A plain bar reserves its space, so only wallpaper sits under it;
+            # non-xray blur would just bleed in adjacent windows. The island
+            # (dms:dankisland) is left out: it is one surface with the panels
+            # that open from it over windows, which should blur like every
+            # other popup, at the cost of a slight tint on the bar's pills. So
+            # is the dock: with auto-hide it reserves nothing and overlaps
+            # windows. Ordered after the top/overlay xray=false rule in
             # niri/configs/blur.nix (mkAfter = 1500) so this one wins.
             (lib.mkOrder 1600 [
               {
                 layer-rule = {
-                  match._props.namespace = "^dms:(bar|dankisland)$";
+                  match._props.namespace = "^dms:bar$";
                   background-effect.xray = true;
                 };
               }
