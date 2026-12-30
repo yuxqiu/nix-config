@@ -3,6 +3,8 @@
   ...
 }:
 {
+  flake-file.inputs.dank-greeter.url = "github:duxlabs-dev/dux-greeter";
+
   flake.modules.nixos.dms = { lib, ... }: {
     imports = [
       inputs.dank-greeter.nixosModules.default

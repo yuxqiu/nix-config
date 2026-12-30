@@ -1,5 +1,7 @@
 { config, inputs, ... }:
 {
+  flake-file.inputs.disko.url = "github:nix-community/disko";
+
   perSystem =
     { pkgs, self', ... }:
     {

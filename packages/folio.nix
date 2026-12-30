@@ -4,6 +4,7 @@
   lib,
   buildNpmPackage,
   fetchFromGitHub,
+  fetchNpmDeps,
   electron,
   makeWrapper,
   makeDesktopItem,
@@ -21,7 +22,14 @@ buildNpmPackage rec {
     hash = "sha256-P6c5kuktWoxx5CWFjmGVv3/vYTE+Z+rzePvDfeVEmH0=";
   };
 
-  npmDepsHash = "sha256-yE1m3+TINk3kHzPselzPBGORqbEOlhk+ETeb1FjljHM=";
+  # Not `npmDepsHash`: nix-update-git can't compute that one next to a
+  # `postPatch`, and would skip the package. This way it updates `version` and
+  # `src.hash`; then set this hash to "" and build, and nix prints it.
+  npmDeps = fetchNpmDeps {
+    name = "${pname}-${version}-npm-deps";
+    inherit src;
+    hash = "sha256-yE1m3+TINk3kHzPselzPBGORqbEOlhk+ETeb1FjljHM=";
+  };
 
   # nixpkgs' electron is used instead of the npm package's downloaded binary.
   env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";

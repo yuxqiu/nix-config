@@ -40,6 +40,13 @@ let
     lib.genAttrs (lib.unique (map (u: lib.head u.path) updates)) (name: updated.${name});
 in
 {
+  config.flake-file.inputs = {
+    nix-vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
+    # All versions of every nixpkgs package that ever existed, fetched lazily.
+    # See: https://fzakaria.com/2026/08/09/nixpkgs-multiverse-every-version-that-ever-existed
+    multiverse.url = "github:fzakaria/nixpkgs-multiverse";
+  };
+
   # The nixpkgs config and overlays of every package set this flake builds:
   # perSystem `pkgs` (flake packages, apps, checks), the NixOS systems and
   # their Home Manager users.

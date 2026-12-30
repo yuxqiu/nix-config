@@ -3,6 +3,12 @@
   ...
 }:
 {
+  flake-file.inputs = {
+    dms.url = "github:duxlabs-dev/dux-shell";
+    dms-plugin-registry.url = "github:duxlabs-dev/dux-plugin-registry";
+    danksearch.url = "github:duxlabs-dev/dux-search";
+  };
+
   flake.modules.homeManager.dms =
     {
       config,

@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  flake-file.inputs.disko.url = "github:nix-community/disko";
+
   # Disks laid out by disko: the host sets `disko.devices` from its
   # `_disko-layout.nix`.
   flake.modules.nixos.disko =

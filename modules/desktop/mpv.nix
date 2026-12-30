@@ -11,8 +11,8 @@
       flathubPackaging = pkgs.fetchFromGitHub {
         owner = "flathub";
         repo = "io.mpv.Mpv";
-        rev = "426a9a070cf60cca83b73038dd1ceb740e156c71"; # follow:branch master
-        hash = "sha256-4zA54T29ijNIk0KB2olIv5QuG9ufOBiZfGJreZ73rp4=";
+        rev = "894a5f02d19955a1c9a50bad1e68fa43b0b4d683"; # follow:branch master
+        hash = "sha256-FmAn/L5PbWlRdBxe1ZtudaQXGLCbKAMb7+Bg6njeAYA=";
       };
 
       player = pkgs.mpv.override {

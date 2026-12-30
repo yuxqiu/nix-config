@@ -1,5 +1,9 @@
 { inputs, ... }:
 {
+  # Rex publishes prebuilt binaries only, as one flake per release channel
+  # at a fixed URL; the lock pins the release it fetched.
+  flake-file.inputs.rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+
   # Rex terminal server for the account, reachable from other devices on the
   # tailnet (such as the Rex phone app) at
   # http://<host>.<tailnet>.ts.net:7297. The server is a user service, so it

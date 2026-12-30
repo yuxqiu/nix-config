@@ -51,13 +51,13 @@ let
 in
 stdenvNoCC.mkDerivation rec {
   pname = "fluxcast";
-  version = "0.3.2";
+  version = "0.3.3";
 
   src = fetchFromGitHub {
     owner = "IlyaP358";
     repo = "fluxcast";
     rev = "v${version}";
-    hash = "sha256-dyEcOEkggWS7J8N/2E4MzX3OBK6hwvyOX7UxV3Hfwvk=";
+    hash = "sha256-ZFcXmZQNpLi4G5qjkv3FzPsdwf3mh5yUnojNg5Gh8Gw=";
   };
 
   nativeBuildInputs = [

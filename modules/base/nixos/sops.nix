@@ -1,5 +1,7 @@
 { config, inputs, ... }:
 {
+  flake-file.inputs.sops-nix.url = "github:Mic92/sops-nix";
+
   # Every host decrypts secrets; the module stands alone so the VM tests can
   # load it without the rest of the base.
   flake.modules.nixos.base = {

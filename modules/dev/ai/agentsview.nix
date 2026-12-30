@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  flake-file.inputs.llm-agents-nix.url = "github:numtide/llm-agents.nix";
+
   flake.modules.homeManager.agentsview =
     { pkgs, ... }:
     let

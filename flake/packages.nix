@@ -27,6 +27,8 @@ assert lib.assertMsg (nameClashes == [ ])
     ) nameClashes
   }";
 {
+  flake-file.inputs.disko.url = "github:nix-community/disko";
+
   perSystem =
     { pkgs, system, ... }:
     let

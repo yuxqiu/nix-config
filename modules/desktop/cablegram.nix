@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  flake-file.inputs.cablegram.url = "github:yuxqiu/cablegram?ref=v0.3.1";
+
   # Root helper that reads USB-C power contracts from UCSI debugfs, so the
   # cards can show charging watts. Needs debugfs, so no kernel lockdown.
   flake.modules.nixos.cablegram = {

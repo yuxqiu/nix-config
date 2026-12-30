@@ -1,5 +1,11 @@
 { inputs, ... }:
 {
+  flake-file.inputs = {
+    quillway.url = "github:yuxqiu/quillway?ref=v0.1.9";
+    # Declared so that every input that has its own rust-overlay shares one.
+    rust-overlay.url = "github:oxalica/rust-overlay";
+  };
+
   flake.modules.homeManager.quillway =
     { config, ... }:
     {

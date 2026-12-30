@@ -1,5 +1,13 @@
 { inputs, ... }:
 {
+  flake-file.inputs.nix-bwrapper = {
+    url = "github:Naxdy/nix-bwrapper?ref=v1.6.0";
+    # Only its docs, formatter and secrets option (unused here) read these.
+    inputs.nuschtosSearch.follows = "";
+    inputs.sscli.follows = "";
+    inputs.treefmt-nix.follows = "";
+  };
+
   # Chosen apps from nixpkgs in a nix-bwrapper sandbox, with the permissions
   # Flathub gives them. An app sees its own data (~/.bwrapper/<name>), the
   # portals and what it is granted; not the rest of the home directory.

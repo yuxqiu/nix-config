@@ -7,12 +7,6 @@
       "version": "1.5.0",
       "date": "2026-12-09"
     },
-    "llama-cpp-vulkan": {
-      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
-      "label": "2026-12-16-23bf3288d87f",
-      "version": "1.1.1",
-      "date": "2026-12-16"
-    },
     "mcp-nixos": {
       "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
       "label": "2026-12-16-23bf3288d87f",
@@ -29,12 +23,6 @@
       "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
       "label": "2026-12-16-23bf3288d87f",
       "version": "11.1.2",
-      "date": "2026-12-16"
-    },
-    "proton-vpn": {
-      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
-      "label": "2026-12-16-23bf3288d87f",
-      "version": "4.20.0",
       "date": "2026-12-16"
     },
     "zmk-studio": {

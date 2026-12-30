@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  flake-file.inputs.preservation.url = "github:nix-community/preservation";
+
   # Root on tmpfs, wiped at every boot, so state survives only where a module
   # or the host lists it in `persistence`; files dropped anywhere else (shell
   # startup, autostart, user units) are gone after a reboot. The host mounts

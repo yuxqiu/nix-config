@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  flake-file.inputs.fingerprint-lid-guard.url = "github:TimP4w/nix-fingerprint-lid-guard";
+
   flake.modules.nixos.fprintd =
     { config, ... }:
     {

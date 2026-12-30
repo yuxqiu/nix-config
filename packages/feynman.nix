@@ -1,8 +1,5 @@
 # Feynman - AI research agent (literature review, paper audits, replication)
 # built on the Pi coding agent.
-#
-# nix-update-git updates `version` and the source hash, not `npmDepsHash`:
-# after an update, set it to "" and build, and nix prints the correct hash.
 {
   lib,
   buildNpmPackage,
@@ -14,16 +11,16 @@
 
 buildNpmPackage rec {
   pname = "feynman";
-  version = "0.5.92";
+  version = "0.5.93";
 
   src = fetchFromGitHub {
     owner = "Companion-Inc";
     repo = "feynman";
     rev = "v${version}";
-    hash = "sha256-KVuNEBCwkLXP3OKrIv26Nzz9hCE4KmXe+NNts+lZ53E=";
+    hash = "sha256-/ddRrJdUP+Idsk50eRVUU6r8i0MYBtwCprqFXshCdLs=";
   };
 
-  npmDepsHash = "sha256-JvTqN1/XY5K21d06Ehfuo0V43itJPwbTTJGF0AwBWEE=";
+  npmDepsHash = "sha256-NaLfwCPdnHfCwH0kXZK8h7RlM9Itg83tKu0o9ABbH4w=";
 
   nativeBuildInputs = [ makeWrapper ];
 

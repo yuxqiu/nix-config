@@ -9,6 +9,13 @@
 # hypervisor details). Templates live in ./templates, one file each.
 { inputs, ... }:
 {
+  flake-file.inputs = {
+    # Follows main: the last release (v0.5.0, 2024-04) predates the runner's
+    # extraArgsScript, which vm-run uses for per-run QEMU arguments.
+    microvm.url = "github:microvm-nix/microvm.nix";
+    preservation.url = "github:nix-community/preservation";
+  };
+
   flake.modules.homeManager.vm-run =
     {
       config,

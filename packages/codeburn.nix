@@ -4,7 +4,7 @@
 #
 # nix-update-git (its build-npm-package rule) updates `version` and the
 # source hash, not the three npm dependency hashes: after an update, set
-# `npmDepsHash`, `dashDeps.hash` and `recapDeps.hash` to "" and build, and
+# `npmDeps.hash`, `dashDeps.hash` and `recapDeps.hash` to "" and build, and
 # nix prints each correct hash.
 {
   lib,
@@ -45,7 +45,14 @@ buildNpmPackage rec {
     hash = "sha256-bNzWkPIfHK5aY1i/k1OiKFKb6DkRNOOR9Bw903SI1Ac=";
   };
 
-  npmDepsHash = "sha256-bbpqMiBeI2GbilBJA7E31AKuW8gpXpgS7O++/eO2QSY=";
+  # Not `npmDepsHash`: nix-update-git can't compute that one next to a
+  # `postPatch`, and would skip the package. This way it updates `version` and
+  # `src.hash`; then set this hash to "" and build, and nix prints it.
+  npmDeps = fetchNpmDeps {
+    name = "${pname}-${version}-npm-deps";
+    inherit src;
+    hash = "sha256-bbpqMiBeI2GbilBJA7E31AKuW8gpXpgS7O++/eO2QSY=";
+  };
 
   postPatch = ''
     # dash/ and recap/ node_modules are provisioned offline in preBuild —

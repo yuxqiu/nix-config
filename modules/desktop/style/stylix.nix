@@ -1,6 +1,13 @@
 { inputs, ... }:
 
 {
+  flake-file.inputs.stylix = {
+    url = "github:nix-community/stylix";
+    # Only Stylix's GNOME Shell theme reads this input; that target is off
+    # (below), so it is never fetched.
+    inputs.gnome-shell.follows = "";
+  };
+
   flake.modules.homeManager.stylix =
     { config, pkgs, ... }:
     {
@@ -16,7 +23,7 @@
         polarity = "dark";
 
         # No GNOME Shell runs here. The gnome-shell flake input this target
-        # builds its theme from is not fetched (flake.nix).
+        # builds its theme from is not fetched (above).
         targets.gnome.enable = false;
 
         # This target patches the gtksourceview packages, so everything that

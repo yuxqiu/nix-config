@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  flake-file.inputs.quicksnip.url = "github:yuxqiu/quicksnip-nix";
+
   flake.modules.homeManager.quicksnip = {
     imports = [ inputs.quicksnip.homeManagerModules.default ];
 

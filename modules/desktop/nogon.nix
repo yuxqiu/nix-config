@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  flake-file.inputs.nogon.url = "github:asciimoo/nogon?ref=v0.23.0";
+
   flake.modules.homeManager.nogon =
     { config, ... }:
     {

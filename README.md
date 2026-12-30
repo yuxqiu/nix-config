@@ -29,7 +29,7 @@ copy one, check what it reads from outside itself:
 | What it reads | Where it comes from | What to do |
 | --- | --- | --- |
 | `config.identity`, `config.tailnet` | `globals/` | Replace them with your own values. |
-| `inputs.*` (captured from the outer function) | Flake inputs of this repo | See `flake.nix`. |
+| `inputs.*` (captured from the outer function) | Flake inputs of this repo | Declared with `flake-file.inputs` in the module that uses them, flake-wide ones in `flake/flake-file.nix`; `flake.nix` is generated from them. |
 | Options without a default (for example, `programs.geminicommit.configFile`) | Your config | Set them. |
 | `persistence.directories`, `persistence.files` | `modules/base/ephemeral-root.nix` | These list the state the module keeps on hosts whose root is wiped at boot ([docs/ephemeral-root.md](docs/ephemeral-root.md)). Without that module they do nothing. Drop them if you copy the module elsewhere. |
 
@@ -59,8 +59,8 @@ profiles/hosts/<host>/
    1. Replace the keys in `.sops.yaml`.
    2. Delete the `secrets/` files and create your own (see
       [Setting up a machine](#setting-up-a-machine)).
-   3. Drop the private `nix-secrets` input from `flake.nix`, and adapt or
-      drop the host files that read it.
+   3. Drop the private `nix-secrets` input from `flake/flake-file.nix`, run
+      `nix run .#write-flake`, and adapt or drop the host files that read it.
 6. Build-check, then deploy as described in
    [Deploying and updating](#deploying-and-updating).
 

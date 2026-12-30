@@ -1,5 +1,7 @@
 { inputs, ... }:
 {
+  flake-file.inputs.lig.url = "github:KevenGoncalves/lig?ref=v1.4.12";
+
   flake.modules.homeManager.lig =
     { config, ... }:
     let

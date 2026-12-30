@@ -1,5 +1,11 @@
 { inputs, ... }:
 {
+  flake-file.inputs = {
+    sshure.url = "github:yuxqiu/sshure?ref=v0.1.6";
+    # Declared so that every input that has its own rust-overlay shares one.
+    rust-overlay.url = "github:oxalica/rust-overlay";
+  };
+
   flake.modules.homeManager.ssh-agent =
     {
       config,

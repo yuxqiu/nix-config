@@ -9,15 +9,36 @@
       os-update = pkgs.writeShellApplication {
         name = "os-update";
         runtimeInputs = [
-          pkgs.flake-edit
           config.programs.nix-update-git.package
           prune-pins
         ];
+        # nix-update-git moves input tags (`?ref=v1.2`) in the modules, so
+        # flake.nix is regenerated before the inputs are updated.
         text = ''
-          flake-edit follow
-          nix-update-git update --rule all .
+          # write-flake writes flake.nix into the current directory.
+          if [ ! -f flake.lock ]; then
+            echo "os-update: no flake.lock here; run it from the flake root" >&2
+            exit 1
+          fi
+          # It skips a package it can't update and exits non-zero: finish the
+          # rest, then fail at the end.
+          update_failed=
+          nix-update-git update --rule all . || update_failed=1
+          nix run .#write-flake
           nix flake update
+          # An updated input can bring a new nested input that should follow
+          # ours. write-flake adds the line, and the next run puts it in the
+          # layout check-flake-file expects, so repeat until nothing changes.
+          previous=
+          while [ "$previous" != "$(cat flake.nix)" ]; do
+            previous="$(cat flake.nix)"
+            nix run .#write-flake
+          done
           prune-pins
+          if [ -n "$update_failed" ]; then
+            echo "os-update: nix-update-git skipped some updates; see its errors above" >&2
+            exit 1
+          fi
         '';
       };
 
