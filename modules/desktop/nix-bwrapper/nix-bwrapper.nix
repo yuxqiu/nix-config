@@ -20,7 +20,6 @@
     }:
     let
       inherit (inputs.nix-bwrapper.lib.mkNixBwrapper pkgs) mkBwrapper;
-      waySecure = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.way-secure;
       permissionSet = import ./_permissions.nix { inherit lib; };
 
       # Reading YAML makes evaluation build this small conversion.
@@ -302,31 +301,16 @@
           '';
         };
 
-      # A Wayland socket the compositor creates for a restricted client, which
-      # cannot capture the screen, read the clipboard unfocused or inject input
-      # (nix-bwrapper's `sockets.wayland` binds the unrestricted ones). The
-      # compositor drops it once the launcher, holding the pipe's write end, is
-      # gone. way-secure exits as soon as the compositor has accepted the
-      # socket; without one the app does not start.
-      restrictedWayland =
-        { config, ... }:
-        let
-          socket = "$XDG_RUNTIME_DIR/app/${config.app.id}/wayland";
-        in
-        {
-          app.env.WAYLAND_DISPLAY = "wayland-0";
-          script.preCmds.stage3 = ''
-            ${pkgs.coreutils}/bin/rm -f "${socket}"
-            exec {wayland_context}> >(exec ${lib.getExe waySecure} \
-              --socket-path "${socket}" --close-fd 0 \
-              --sandbox-engine nix-bwrapper --app-id ${config.app.id})
-            if ! wait "$!"; then
-              echo "${config.app.id}: the compositor gave no restricted Wayland socket" >&2
-              exit 1
-            fi
-          '';
-          fhsenv.bwrap.additionalArgs = [ ''--bind "${socket}" "$XDG_RUNTIME_DIR/wayland-0"'' ];
-        };
+      # niri's second Wayland socket, whose clients cannot capture the screen,
+      # read the clipboard unfocused or inject input (docs/wiki/Security-Model.md
+      # in niri; nix-bwrapper's `sockets.wayland` binds the unrestricted ones).
+      # bwrap fails when it is missing, so the app does not start without it.
+      restrictedWayland = {
+        app.env.WAYLAND_DISPLAY = "wayland-0";
+        fhsenv.bwrap.additionalArgs = [
+          ''--bind "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY-restricted" "$XDG_RUNTIME_DIR/wayland-0"''
+        ];
+      };
 
       readOnlyHome.fhsenv.bwrap.additionalArgs = lib.mkMerge [
         # One page, the smallest tmpfs: an app that puts temporary files where
@@ -426,11 +410,6 @@
               Drop them in `permissions`, and grant what the app needs in another way: ${toString rejected}'';
           }
         ) config.programs.nix-bwrapper.apps;
-
-        warnings = lib.optional (pkgs ? way-secure) ''
-          nix-bwrapper.nix: nixpkgs has way-secure now. Use pkgs.way-secure and
-          remove packages/way-secure.nix and this warning.
-        '';
       };
     };
 }

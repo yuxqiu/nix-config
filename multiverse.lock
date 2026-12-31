@@ -7,18 +7,6 @@
       "version": "1.5.0",
       "date": "2026-12-09"
     },
-    "mcp-nixos": {
-      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
-      "label": "2026-12-16-23bf3288d87f",
-      "version": "3.0.2",
-      "date": "2026-12-16"
-    },
-    "opencode": {
-      "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
-      "label": "2026-12-16-23bf3288d87f",
-      "version": "2.5.1",
-      "date": "2026-12-16"
-    },
     "pkgsStatic.qemu-user": {
       "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
       "label": "2026-12-16-23bf3288d87f",

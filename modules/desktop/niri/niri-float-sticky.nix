@@ -9,7 +9,7 @@
     {
       wayland.windowManager.niri.settings = {
         binds."Mod+S" = {
-          _props.hotkey-overlay-title = "Toggle Floating Window Sticky";
+          _props.hotkey-overlay-title = "Stay: Keep Floating Window on All Workspaces";
           spawn = [
             exe
             "-ipc"

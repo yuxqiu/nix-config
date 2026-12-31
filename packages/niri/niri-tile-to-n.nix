@@ -9,8 +9,8 @@ let
   src = fetchFromGitHub {
     owner = "heyoeyo";
     repo = "niri_tweaks";
-    rev = "9af823601b5cd33e70d86c7663f4337c388c010a"; # follow:branch main
-    hash = "sha256-QSOKfd1ecJ9KOJa/NOww4iLUnLFo1YOx8HnxSwHJNvg=";
+    rev = "d5e88e831c5fd8c955cb5bfaf7b92e486d50bfe5"; # follow:branch main
+    hash = "sha256-Cw5oINxYBayrGNF9fXtgJXa75/AfFXLyNonOJYdQbj4=";
   };
 in
 writeShellApplication {

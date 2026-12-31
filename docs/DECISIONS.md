@@ -1,5 +1,22 @@
 # Decisions
 
+## 2026-12-31 — Keys for floating, fullscreen, maximize and lock (replaces the `Mod+F` and `Mod+G` pairs of "Niri floating keybind layout and sticky floats", 2026-10-27)
+
+- What (owner): `Mod+F` / `Mod+Shift+F` toggle floating / switch floating-tiling focus; `Mod+O` / `Mod+Shift+O` fullscreen / windowed fullscreen; `Mod+Shift+R` maximizes the column, next to `Mod+R` for widths. Lock moves from `Mod+Shift+O` to `Mod+Shift+Escape`. `Mod+G` is free. Plain = main action, Shift = companion still holds.
+- Why: F for float is easier to remember.
+- Rejected: lock on `Mod+L`; it focuses the column to the right (H/J/K/L).
+- Evidence: each bind pressed in a nested niri 26.12, with a stand-in for the lock command.
+
+## 2026-12-31 — niri 26.12: its own restricted Wayland socket, Mod tap for the overview, transparent fullscreen, DMS's rules file
+
+- What: apps in the nix-bwrapper sandbox get niri's `$WAYLAND_DISPLAY-restricted` socket, and `packages/way-secure.nix` is gone. Tapping Mod toggles the overview; `Mod+Shift+O` toggles windowed fullscreen (the app is told it is fullscreen but keeps its window size). `Mod+X` shares the focused window through niri's dynamic cast target, `Mod+Shift+X` empties it. `~/.config/dms` is kept. `Mod+N` / `Mod+Shift+N` move the column to a new workspace below / above. `fullscreen-backdrop-color` is transparent. `config.kdl` includes `dms/windowrules.kdl` (optional).
+- Why: the socket is the same restriction without a package of ours or launcher code: niri marks its clients `restricted: true`, as it does those of a security context (niri v26.12 `src/niri.rs`, `src/handlers/mod.rs`). The Mod tap is niri's new default (owner chose it). With the transparent backdrop, translucent windows keep the blurred wallpaper in fullscreen; opaque ones look the same. DMS hands typing in the overview to niri (`focus-on-type-in-overview`) only when it finds the include (`NiriOverviewOverlay.qml`, `niri_parser.go` `handleInclude`); a layer rule written here is not enough.
+- Accepted: the socket lives as long as niri, not as long as the app. The sandbox works on niri only. DMS writes `dms/windowrules.kdl` itself (rules for its own windows, which then float); it is not kept across reboots.
+- Evidence, in a nested niri 26.12: the restricted socket lacks 17 of 47 globals, among them screen capture, data control, virtual keyboard and pointer, layer shell and session lock. The sandboxed Calculator opens on it, and does not start when it is missing. Alt (as Mod) tapped alone toggles the overview; Alt+1, Alt+2, Alt+B and Ctrl+Alt do not (scrolling: niri's own test `scroll_cancels_release_only_key_bind`). Fullscreen Ghostty at 0.6 opacity over a striped wallpaper: the stripes show without blur, are smoothed out with it, and are black with the old backdrop. The config validates with and without the included file, through a symlink as Home Manager installs it. DMS's side was read in its source, not run.
+- `~/.config/dms` is kept for `global-shortcuts.json`, the approved global shortcuts; DMS replaces it by rename (`core/internal/server/globalshortcuts/store.go`), so the directory is kept, not the file. Themes, profiles and the first-launch marker DMS puts there stay too.
+- No portal added: `xdg-desktop-portal-gnome` (from `programs.niri`) implements GlobalShortcuts, and DMS provides the `org.gnome.Settings.GlobalShortcutsProvider` it asks. From source, not run.
+- Rejected: push-to-talk through a release bind (owner: `Mod+D` stays a toggle); `Mod+Ctrl` binds for new workspaces (owner, 2026-10-27).
+
 ## 2026-12-30 — DMS panels opened from the island blur the windows under them
 
 - What: niri's `xray = true` rule covers only `dms:bar`, no longer `dms:dankisland`. DMS cards are 60% opaque with a faint outline (`foregroundLayerTransparency`, `blurLayerOutlineOpacity`), the dock takes the popup opacity (`followInterfaceStyle`), and niri's blur saturation is 1.5, its default.

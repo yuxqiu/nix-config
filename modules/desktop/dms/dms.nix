@@ -60,6 +60,9 @@
         inputs.danksearch.homeModules.dsearch
       ];
       persistence.directories = [
+        # Which apps may use which global shortcuts (global-shortcuts.json). DMS
+        # replaces the file by rename, so the directory is kept, not the file.
+        ".config/dms"
         ".local/state/dms"
         {
           directory = ".local/share/dankcal";
@@ -103,6 +106,22 @@
           layout.background-color = "transparent";
 
           _children = lib.mkMerge [
+            # DMS writes this file at start: rules for its own windows (they
+            # float) and the one that lets niri hand the overview's typing to
+            # its launcher (focus-on-type-in-overview). DMS uses that only when
+            # it finds this include in config.kdl; without it, its launcher
+            # holds the keyboard while the overview is open, so niri draws every
+            # window unfocused. First, so the rules here win; optional, because
+            # the file is missing until DMS has run.
+            (lib.mkBefore [
+              {
+                include = {
+                  _args = [ "dms/windowrules.kdl" ];
+                  _props.optional = true;
+                };
+              }
+            ])
+
             (lib.mkAfter [
               {
                 layer-rule = {
@@ -167,7 +186,7 @@
               ];
             };
 
-            "Mod+Shift+O" = {
+            "Mod+Shift+Escape" = {
               _props.hotkey-overlay-title = "Lock Screen";
               spawn = [
                 "dms"

@@ -27,11 +27,11 @@
       wayland.windowManager.niri.settings = {
         binds = {
           "Mod+A" = {
-            _props.hotkey-overlay-title = "Toggle Sidebar Floating";
+            _props.hotkey-overlay-title = "Aside: Move Window to/from Sidebar";
             spawn-sh = "niri-sidebar toggle-window";
           };
           "Mod+Shift+A" = {
-            _props.hotkey-overlay-title = "Toggle Sidebar Visibility";
+            _props.hotkey-overlay-title = "All Aside: Hide/Show Sidebar";
             spawn-sh = "niri-sidebar toggle-visibility";
           };
         };

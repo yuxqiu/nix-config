@@ -20,6 +20,10 @@
       };
 
       border.off = [ ];
+
+      # Translucent windows stay translucent, and blurred, in fullscreen
+      # instead of standing on black. Opaque ones look the same.
+      fullscreen-backdrop-color = "transparent";
     };
   };
 }
