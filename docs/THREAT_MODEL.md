@@ -70,6 +70,15 @@ without admin authentication.**
 - `resolvectl` also needs admin authentication.
 - Connecting to saved profiles does not.
 
+**Met: in cedrus's `proxy` specialisation, only Xray sends to the internet
+over a physical link.**
+
+- An nftables table rejects everyone else's packets there, also while Xray is
+  down (`profiles/hosts/cedrus/xray.nix`).
+- Not covered: LAN devices are reached directly, `direct` rules in Xray's own
+  config leave unproxied, and root can remove the table.
+- Entering or leaving `proxy` has a short gap in which traffic is direct.
+
 **Met: what code running as the user leaves outside kept paths is gone at the
 next reboot.**
 

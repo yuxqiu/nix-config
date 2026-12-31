@@ -4,6 +4,9 @@
 # - in `proxy`, Xray adds the TUN routes and points resolved at itself; names
 #   resolve to fake IPs and a site is reached by name through the TUN;
 #   `os-spec base` undoes all of it.
+# - in `proxy`, only Xray reaches a public address over the physical link: not
+#   when Xray is stopped, nor past a more specific route or from a socket bound
+#   to the link. LAN hosts stay reachable, their DNS does not.
 # - os-switch while in `proxy` moves to the next generation, stays in `proxy`,
 #   and leaves the base entry as the boot default, so a reboot comes back
 #   without the proxy. A plain `nh os switch` in `proxy` makes the proxy entry
@@ -18,6 +21,8 @@
 }:
 let
   serverIp = "192.168.1.2";
+  # The server's address outside every LAN range (TEST-NET-3, RFC 5737).
+  publicIp = "203.0.113.1";
 
   # Stands in for the sops `xray.json`, in the shape xray.nix requires, with a
   # direct (freedom) outbound instead of a proxy server. The second DNS
@@ -145,11 +150,19 @@ pkgs.testers.runNixOSTest {
           (pkgs.writeShellScriptBin "hm-news" "true")
           pkgs.nh
           pkgs.curl
+          pkgs.dig
+          pkgs.nftables
         ];
       };
     };
 
   nodes.server = {
+    networking.interfaces.lo.ipv4.addresses = [
+      {
+        address = publicIp;
+        prefixLength = 32;
+      }
+    ];
     networking.firewall.allowedTCPPorts = [
       53
       80
@@ -158,7 +171,7 @@ pkgs.testers.runNixOSTest {
     services.dnsmasq = {
       enable = true;
       resolveLocalQueries = false;
-      settings.address = "/web.test/${serverIp}";
+      settings.address = "/web.test/${publicIp}";
     };
     services.nginx = {
       enable = true;
@@ -208,7 +221,24 @@ pkgs.testers.runNixOSTest {
           out = machine.succeed("resolvectl domain")
           assert re.search(r"^Global:\s*$", out, re.M), out
 
+      # Requests that skip name resolution, so only the path decides.
+      direct = "curl -sS --max-time 5 http://${publicIp}/"
+      lan = "curl -sS --max-time 5 http://${serverIp}/"
+      lan_dns = "dig +time=2 +tries=1 @${serverIp} web.test"
+      bound = "curl -sS --max-time 5 --interface if!eth1 http://${publicIp}/"
+      # `ip route get` shows a request would take the physical link.
+      via_link = "ip route get ${publicIp} | grep -q 'dev eth1'"
+
+      def check_only_lan():
+          machine.succeed(via_link)
+          for cmd in [direct, bound, lan_dns, lan_dns + " +tcp"]:
+              machine.fail(cmd)
+          machine.succeed(lan)
+
       def check_proxy_off():
+          machine.fail("nft list table inet only_xray_egress")
+          for cmd in [direct, bound, lan, lan_dns, lan_dns + " +tcp"]:
+              machine.wait_until_succeeds(cmd, timeout=60)
           machine.fail("test -e /etc/specialisation")
           machine.fail("systemctl is-active xray.service")
           machine.fail("ip link show xray0")
@@ -242,6 +272,26 @@ pkgs.testers.runNixOSTest {
           out = machine.succeed("curl -sS --max-time 15 http://web.test/")
           assert out == "hello-from-web", out
           machine.succeed("journalctl -u xray.service | grep -q 'sniffed domain: web.test'")
+
+      with subtest("a more specific route does not lead past Xray"):
+          machine.succeed("ip route add 203.0.113.0/24 via ${serverIp}")
+          check_only_lan()
+          machine.succeed("ip route del 203.0.113.0/24")
+
+      with subtest("a socket bound to the link does not get past Xray"):
+          machine.fail(bound)
+
+      with subtest("with Xray stopped, only the LAN is reachable"):
+          machine.succeed("systemctl stop xray.service")
+          check_only_lan()
+          machine.succeed("systemctl start xray.service")
+          check_proxy_on()
+
+      with subtest("Xray comes back after a crash"):
+          pid = machine.succeed("systemctl show -P MainPID xray.service").strip()
+          machine.succeed("systemctl kill -s KILL xray.service")
+          machine.wait_until_succeeds(f"pid=$(systemctl show -P MainPID xray.service); [ $pid != 0 ] && [ $pid != {pid} ]", timeout=60)
+          check_proxy_on()
 
       with subtest("an Xray restart restores routes and DNS"):
           machine.succeed("systemctl restart xray.service")

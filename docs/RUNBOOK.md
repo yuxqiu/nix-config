@@ -298,6 +298,17 @@ In `proxy`, a fake IP stays valid until one of these happens:
 
 Xray adds the routes and per-link DNS itself at start, so a restart (e.g. a sops change) restores them.
 
+In `proxy`, only Xray reaches the internet over the physical links (`only-xray-egress.service`, an nftables table of the same name). The rules stay when Xray stops or crashes, and Xray restarts 5 s after a crash. Consequences:
+
+- With Xray down there is no internet, only the LAN. `systemctl status xray` says why; `os-spec base` gets out.
+- Captive portals, and any DNS server on the LAN, are unreachable. Log in to the network from `base` first.
+- LAN devices with public addresses (some campus networks, IPv6) are reached through the proxy or not at all.
+- `direct` (freedom) rules in the sops config still leave unproxied: they are Xray's own traffic.
+
+```sh
+sudo nft list table inet only_xray_egress
+```
+
 VM test of all of the above, including `os-switch` in `proxy`, a reboot, and plain `nh os switch` making `proxy` the boot default (about a minute):
 
 ```sh

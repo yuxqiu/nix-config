@@ -53,8 +53,8 @@ in
                     gateway = [ tun.gateway ];
                     # Halves of each address family: more specific than any
                     # default route, so they win without touching it. Xray
-                    # adds them on the TUN link and re-adds them when the
-                    # routing table changes.
+                    # adds them on the TUN link once, at start; they stay
+                    # when the physical link drops and comes back.
                     autoSystemRoutingTable = [
                       "0.0.0.0/1"
                       "128.0.0.0/1"
@@ -87,9 +87,83 @@ in
               ${xray}/bin/xray run -test -c $out
             '';
           };
+
+          # While `proxy` is active, only Xray sends to the internet over a
+          # physical link. The routes alone do not ensure that: they vanish
+          # with Xray, a more specific route (e.g. from DHCP) wins over them,
+          # and a socket bound to the physical interface ignores them.
+          # Loading it replaces the whole table in one transaction.
+          onlyXrayEgress = pkgs.writeText "only-xray-egress.nft" ''
+            table inet only_xray_egress
+            delete table inet only_xray_egress
+            table inet only_xray_egress {
+              chain output {
+                type filter hook output priority filter; policy accept;
+                # What enters the tailnet link leaves again as tailscaled's
+                # own packets, which are checked here too.
+                oifname { "lo", "${tun.interface}", "${config.services.tailscale.interfaceName}" } accept
+
+                # The connection is marked because `skuid` matches only while
+                # the socket is open: data still queued when Xray closes it is
+                # sent without an owner. 1 is an arbitrary non-zero mark.
+                meta skuid "xray" ct mark set 1 accept
+                ct mark 1 accept
+
+                # A DHCP lease is renewed at the server's own address, which
+                # can be public (RFC 2131 sections 4.1 and 4.4.5).
+                udp sport 68 udp dport 67 accept
+                # Neighbor discovery uses hop limit 255 (RFC 4861 section 7.1)
+                # and also addresses neighbors by their public addresses.
+                ip6 hoplimit 255 icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+
+                # DNS and DNS over TLS/QUIC, before the LAN is accepted: the
+                # DNS server DHCP brings is usually on it.
+                meta l4proto { tcp, udp } th dport { 53, 853 } reject with icmpx admin-prohibited
+
+                # Risk accepted: LAN devices are reached directly. Private-Use,
+                # link-local, multicast and limited broadcast (IANA
+                # Special-Purpose Address Registries, RFC 5771, RFC 4291).
+                ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255 } accept
+                ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } accept
+
+                reject with icmpx admin-prohibited
+              }
+            }
+          '';
+          loadOnlyXrayEgress = "${lib.getExe pkgs.nftables} -f ${onlyXrayEgress}";
         in
         {
           imports = [ nixosXray ];
+
+          # Its own unit, so the rules stay when Xray stops or crashes. Leaving
+          # `proxy` stops it, which removes them.
+          systemd.services.only-xray-egress = {
+            description = "Let only Xray reach the internet over physical links";
+            wantedBy = [ "multi-user.target" ];
+            wants = [ "network-pre.target" ];
+            before = [
+              "network-pre.target"
+              "xray.service"
+            ];
+            # A changed ruleset replaces the old one without a gap.
+            reloadIfChanged = true;
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = loadOnlyXrayEgress;
+              ExecReload = loadOnlyXrayEgress;
+              ExecStop = "${lib.getExe pkgs.nftables} delete table inet only_xray_egress";
+            };
+          };
+
+          # DynamicUser= takes a static user of the unit's name if there is one
+          # (systemd.exec(5)). The egress rules need it: nft looks the name up
+          # when it loads them, before Xray runs.
+          users.users.xray = {
+            isSystemUser = true;
+            group = "xray";
+          };
+          users.groups.xray = { };
 
           systemd.services.xray = {
             after = [ "network-online.target" ];
@@ -97,12 +171,20 @@ in
             # autoSystemDnsToGateway runs `resolvectl` from PATH.
             path = [ config.systemd.package ];
             unitConfig.ConditionPathExists = config.sops.secrets."xray.json".path;
-            serviceConfig.ExecStart = lib.mkForce "${xray}/bin/xray run -config \"\${CREDENTIALS_DIRECTORY}\"/config.json -config ${tunConfig}";
+            serviceConfig = {
+              ExecStart = lib.mkForce "${xray}/bin/xray run -config \"\${CREDENTIALS_DIRECTORY}\"/config.json -config ${tunConfig}";
+              Restart = "on-failure";
+              # 5 restarts 5 s apart take 25 s, past systemd's default start
+              # limit (5 starts in 10 s, DefaultStartLimitBurst and
+              # DefaultStartLimitIntervalSec), so it is retried for as long as
+              # it fails.
+              RestartSec = "5";
+            };
           };
 
           # resolved admits only root and its own user without asking polkit
           # (systemd src/shared/bus-polkit.c, bus_verify_polkit_async_full),
-          # and xray runs as the DynamicUser `xray`. Accepted risk: a
+          # and Xray runs as the user `xray`. Accepted risk: a
           # compromised Xray can point the TUN link's DNS anywhere, which it
           # can already do by answering every query itself.
           security.polkit.extraConfig = ''
