@@ -218,7 +218,7 @@ pkgs.testers.runNixOSTest {
         assert 'fileSystems."/" =' in out and "swapDevices =" in out, out
         pub = fresh.succeed("cat ${keyFile}.pub").strip()
         assert pub in fresh.succeed("cat /root/flake/.sops.yaml"), "key not granted"
-        fresh.succeed("! test -e /tmp/pass-session")
+        fresh.fail("ls /dev/shm | grep sops-admin")
 
     with subtest("local: rerun after adding the secret; each step is skipped once done"):
         key_sum = fresh.succeed("sha256sum < ${keyFile}")

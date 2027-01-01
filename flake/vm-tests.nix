@@ -44,6 +44,13 @@
         genericBase = config.flake.modules.generic.base;
         nixosSshd = config.flake.modules.nixos.sshd;
       };
+      checks.pass-ssh = import ../tests/pass-ssh.nix {
+        inherit pkgs;
+        homeManagerOpensshAgent = config.flake.modules.homeManager.openssh-agent;
+        genericBase = config.flake.modules.generic.base;
+        inherit (inputs.home-manager.nixosModules) home-manager;
+        sshure = inputs.sshure.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      };
       checks.ephemeral-root = import ../tests/ephemeral-root.nix {
         inherit pkgs;
         nixosEphemeralRoot = config.flake.modules.nixos.ephemeral-root;

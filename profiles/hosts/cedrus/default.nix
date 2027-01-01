@@ -40,6 +40,9 @@
         config.flake.modules.nixos.session-keyring
         config.flake.modules.nixos.ephemeral-root
 
+        # cli
+        config.flake.modules.nixos.pass-ssh
+
         # services
         config.flake.modules.nixos.time
         config.flake.modules.nixos.earlyoom
@@ -157,6 +160,7 @@
         config.flake.modules.homeManager.herdr
         config.flake.modules.homeManager.geminicommit
         config.flake.modules.homeManager.opencodecommit
+        config.flake.modules.homeManager.paseo
 
         # dev
         config.flake.modules.homeManager.review

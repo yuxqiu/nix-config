@@ -191,11 +191,10 @@ pkgs.testers.runNixOSTest {
         host.succeed("/run/current-system/activate")
         return host.succeed("cat /run/secrets/greeting").strip()
 
-    def pass_clean():
-        # Every run that used the admin key logged out again, and its private
-        # session directory is gone.
-        admin.succeed("! test -e /tmp/pass-session")
-        admin.succeed("test -z \"$(ls /dev/shm | grep sops-pass)\"")
+    def no_key_left():
+        # The admin key's file is unlinked and no process has it open any more.
+        admin.fail("ls /dev/shm | grep sops-admin")
+        admin.fail("ls -l /proc/[0-9]*/fd 2>/dev/null | grep sops-admin")
 
     start_all()
 
@@ -244,8 +243,9 @@ pkgs.testers.runNixOSTest {
         for f in ["host", "other"]:
             admin.succeed(f"cd /root/repo && SOPS_EDITOR=${writeGreeting} sops-update admin secrets/{f}.yaml")
         assert decrypts("/root/admin.txt", "secrets/host.yaml")
-        pass_clean()
-        admin.succeed("grep -qx login /tmp/pass-log && grep -qx logout /tmp/pass-log")
+        no_key_left()
+        # Once for each of the two runs, however often sops reads it.
+        assert admin.succeed("cat /tmp/pass-log").splitlines() == ["sops key age-admin"] * 2
 
     with subtest("add: only the rule matching the file gets the host key; data key rotated"):
         other_before = admin.succeed("sha256sum /root/repo/secrets/other.yaml")
@@ -259,7 +259,7 @@ pkgs.testers.runNixOSTest {
         )
         assert admin.succeed("yq '.sops.mac' /root/repo/secrets/host.yaml") != mac_before, "data key not rotated"
         assert admin.succeed("sha256sum /root/repo/secrets/other.yaml") == other_before, "other file changed"
-        pass_clean()
+        no_key_left()
 
     with subtest("the host decrypts after redeploy"):
         assert deliver_and_activate() == "hello"
@@ -284,7 +284,7 @@ pkgs.testers.runNixOSTest {
             out = admin.fail(f"cd /root/repo && sops-update-key {cmd} 2>&1")
             assert why in out, f"{cmd}: {out}"
             assert sops_yaml() == before, f".sops.yaml changed by: {cmd}"
-        pass_clean()
+        no_key_left()
 
     with subtest("remote decrypt key: remove the admin key using the host's key"):
         admin.succeed(f"cd /root/repo && sops-update-key remove {hostkey} admin secrets/host.yaml")
@@ -297,7 +297,7 @@ pkgs.testers.runNixOSTest {
         admin.succeed(f"cd /root/repo && sops-update-key add {hostkey} admin secrets/host.yaml")
         assert rule_aliases(0) == ["host", "yuxqiu"], rule_aliases(0)
         assert decrypts("/root/admin.txt", "secrets/host.yaml")
-        pass_clean()
+        no_key_left()
 
     with subtest("a key can remove itself"):
         admin.succeed("age-keygen -pq -o /root/temp.txt && cp /root/repo/secrets/host.yaml /root/repo/secrets/temp.yaml")
@@ -366,7 +366,7 @@ pkgs.testers.runNixOSTest {
         admin.succeed("rm /tmp/fail-install /root/flake/profiles/hosts/newhost/_hardware-configuration.nix")
         assert flake_state() == before, "flake files changed by a failed install"
         admin.succeed("test -z \"$(ls /dev/shm | grep os-install)\"")
-        pass_clean()
+        no_key_left()
 
     with subtest("os-install: the host key is made here, granted, and injected"):
         admin.succeed("echo '1.0.0.9 ${sshKeys.snakeOilEd25519PublicKey}' > /root/.ssh/known_hosts")
@@ -389,7 +389,7 @@ pkgs.testers.runNixOSTest {
         admin.succeed("test -z \"$(ls /dev/shm | grep os-install)\"")
         assert "Commit .sops.yaml" in out, out
         admin.fail("grep -q 1.0.0.9 /root/.ssh/known_hosts")
-        pass_clean()
+        no_key_left()
 
     with subtest("os-install: a reinstall keeps the hardware config, evaluates the host first and replaces its key"):
         first = pub
@@ -540,7 +540,7 @@ pkgs.testers.runNixOSTest {
         admin.succeed("rm /tmp/fail-flash")
         assert flake_state() == before, "flake files changed by a failed flash"
         admin.succeed("test -z \"$(ls /dev/shm | grep os-flash)\"")
-        pass_clean()
+        no_key_left()
 
     with subtest("os-flash: the host key is made here, granted in place of the old one, and copied onto the disk"):
         out = admin.succeed(os_flash("/dev/sda"))
@@ -564,7 +564,7 @@ pkgs.testers.runNixOSTest {
         admin.succeed(f"cd /root/flake && SOPS_AGE_KEY_FILE={flashed} sops -d profiles/hosts/newhost/secrets/newhost.yaml | grep -q hello")
         admin.succeed("test -z \"$(ls /dev/shm | grep os-flash)\"")
         assert "Commit .sops.yaml" in out, out
-        pass_clean()
+        no_key_left()
 
     with subtest("os-flash: on a host with an ephemeral root the key goes on the storage"):
         admin.succeed("jq '.storage = {mountPoint: \"/persist\", fileSystem: null}' ${hostFactsFile} > /root/host-facts.json")

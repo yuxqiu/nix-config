@@ -28,6 +28,11 @@
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKBtmfn31tMjRZZdYzFXoiv3MKVbbq4cj7nvucqvHOIJ yuxqiu+github-login@proton.me";
         "github-sign" =
           "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICf3yzISfsyM4+PCoz0LSGL+i9aECon/xvIF2YX5Dl3u yuxqiu+github-sign@proton.me";
+        # The bot account's (profiles/hosts/dracaena/git.nix).
+        "github-bot-login" =
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC/x5ERJbpgjN3tVnCO4NjaOhRYXYgRcJDJPAuTz0T5Z yuxqiu+bot@proton.me";
+        "github-bot-sign" =
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKd6UTB6iug+WmfHfIm7OMIdln3zYBA+n1CH+qiyadCs yuxqiu+bot@proton.me";
       };
     };
   };

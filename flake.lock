@@ -767,6 +767,23 @@
         "type": "github"
       }
     },
+    "paseo": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798593824,
+        "narHash": "sha256-zWVibxqoNFmB2qrE+LRzcb/JHlO5qkfyBDjbjTF4AQw=",
+        "owner": "getpaseo",
+        "repo": "paseo",
+        "rev": "c5fe6c9d1b3555a069217630cb24a47bd1f29877",
+        "type": "github"
+      },
+      "original": {
+        "owner": "getpaseo",
+        "ref": "v0.23.2",
+        "repo": "paseo",
+        "type": "github"
+      }
+    },
     "preservation": {
       "locked": {
         "lastModified": 1792953443,
@@ -888,6 +905,7 @@
         "nixpkgs": "nixpkgs",
         "nixvim": "nixvim",
         "nogon": "nogon",
+        "paseo": "paseo",
         "preservation": "preservation",
         "quicksnip": "quicksnip",
         "quillway": "quillway",

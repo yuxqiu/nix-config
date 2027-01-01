@@ -207,9 +207,9 @@ Every recipient is a post-quantum age key (`age1pq1…`, hybrid ML-KEM-768 + X25
 
 - **Hosts:** each host has its own key at `/var/lib/sops-nix/key.txt` (a kept directory with an ephemeral root, so it is at the same path under the persistent filesystem), with the public key next to it as `key.txt.pub`. The README's *Setting up a machine* makes it before the first boot: `os-install` makes it on a tmpfs on the installing machine and copies it onto the new system; `os-bootstrap` makes it on the machine itself. Both grant it access to the host's secrets. If the key is still missing at activation, `modules/base/nixos/sops.nix` generates one (on a host with an ephemeral root only while `/var/lib/sops-nix` is mounted), which then needs `sops-update-key add` before the host can decrypt.
 - **Admin key:** a Proton Pass custom item in vault `sops` with title `age-admin`. Its hidden field `key` holds the `AGE-SECRET-KEY-PQ-1…` line.
-  - When you give `admin`, the helpers stream the key to sops with `pass-cli item view`.
-  - The key is never written to disk.
-  - The helpers log out of Proton Pass on exit.
+  - When you give `admin`, the helpers fetch the key once at the start with `pass-fetch` (`packages/pass-fetch.nix`), which asks for the sudo password. Approve the login link it prints, after checking that it starts with `https://account.proton.me/`.
+  - Proton Pass is logged out before sops or the editor starts.
+  - The key is never written to disk; it is in memory until the command ends.
 
 ### Edit secrets and change access
 
@@ -252,7 +252,7 @@ rm -r "$d"
 
 ### Tests
 
-Two checks cover the secrets tooling. Proton Pass is a fake in both.
+Two checks cover the secrets tooling, with a fake `pass-fetch`. `.#checks.x86_64-linux.pass-ssh` tests the real one with a fake Proton Pass.
 
 - `nix build .#checks.x86_64-linux.sops-pq` covers:
   - key generation and ordering
@@ -371,20 +371,33 @@ systemctl --user restart rex
 
 Update Rex to the current stable release with `nix flake update rex`.
 
-### One-time cleanup: Paseo data
+## Paseo
 
-Paseo is removed. After applying each host, delete its kept data, logged in as the host's user. Only the kept copies on the persistent storage matter; everything else resets at boot.
+The Paseo daemon runs on dracaena as the system service `paseo`, as `snowflake`, from boot. It serves the web page to the tailnet only:
 
-cedrus:
-
-```sh
-sudo rm -rf "/disk/home/$USER/.paseo" "/disk/home/$USER/.config/Paseo"
+```text
+https://snowflake.<tailnet>.ts.net:6767
 ```
 
-dracaena:
+cedrus has only the desktop app. Add dracaena in it once: "Direct connection", host `snowflake.<tailnet>.ts.net`, port 6767, "Use SSL" on. OpenSnitch asks the first time the app connects.
+
+Check the daemon and the page's address (as root), and the schedules (as `snowflake`):
 
 ```sh
-sudo rm -rf "/persist/home/$USER/.paseo"
+systemctl status paseo tailscale-serve
+journalctl -u paseo
+tailscale serve status
+paseo schedule ls
+```
+
+The daemon's settings are `services.paseo.settings` in the flake, and the desktop app's are in `modules/dev/paseo.nix`. What is changed in the apps is undone at the next start of the daemon, or the next switch or boot of cedrus. Schedules, projects and agent sessions are kept in `~/.paseo` and are not affected.
+
+A switch that changes the service restarts the daemon, which ends running agents. Paseo's version comes from nixpkgs; after an update, set the tag of the `paseo` input in `modules/dev/paseo.nix` to the same version and run `nix run .#write-flake`.
+
+cedrus ran a daemon of its own before. If its data is still there, delete it:
+
+```sh
+sudo rm -rf "/disk/home/$USER/.paseo"
 ```
 
 ## On-demand firewall ports
@@ -436,6 +449,29 @@ To inspect resolution without connecting:
 ```sh
 ssh -G root@dracaena
 ```
+
+## SSH keys from Proton Pass
+
+`pass-ssh KEY...` loads the named SSH keys of the Proton Pass vault `ssh` into the host's agent. `KEY` is the item's title, exactly as in Proton Pass. Run it again after a reboot or when the agent restarts.
+
+```sh
+pass-ssh github-login github-sign          # on cedrus, into sshure; asks for the sudo password
+ssh -t root@dracaena pass-ssh github-bot-login github-bot-sign   # from cedrus, into snowflake's ssh-agent
+```
+
+1. Open the link it prints and approve the login in the browser. Check that the link starts with `https://account.proton.me/`.
+2. It logs out of Proton Pass, then adds the keys and prints one `Identity added` line per key.
+
+- On dracaena, always run it as root over ssh, never from a `snowflake` shell (THREAT_MODEL, "SSH keys for agents").
+- Load only keys made for the agents into dracaena: it signs without asking.
+- A name that is unknown, or that two items share, adds nothing and lists the titles in the vault.
+- `LOGOUT FAILED`: no key was added, and the login is still valid at Proton. Revoke it at account.proton.me, under *Security and privacy*, *Session management*.
+- A key with a passphrase asks for it in the terminal. `pass-ssh` does not read it from the item's hidden field.
+- An account with an extra password for Proton Pass does not work: pass-cli asks for it on a terminal, which the login has none of.
+- Loaded keys: `ssh-add -l` on cedrus, `ssh snowflake@dracaena ssh-add -l` for dracaena. Remove them all with `ssh-add -D`.
+- Tab completes the key names in `globals/identity.nix`, since asking Proton Pass would need a login.
+
+`nix build .#checks.x86_64-linux.pass-ssh` tests it with a fake Proton Pass: which keys are loaded, the logout on every way out, and whether the user's other processes can read the login.
 
 ## Backup checks and recovery
 

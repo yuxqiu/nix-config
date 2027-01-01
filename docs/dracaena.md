@@ -10,8 +10,8 @@
 ## Accounts
 
 - **`snowflake`** runs the coding agents. It has key-only SSH, no sudo, and no
-  Git hosting credentials. Work leaves the server only when the desktop
-  fetches it over the tailnet.
+  stored Git hosting credentials. SSH keys are loaded into its ssh-agent by hand
+  (RUNBOOK, "SSH keys from Proton Pass").
 - **Root** logs in over SSH with the owner's key.
 
 ## Deploy
@@ -30,7 +30,7 @@ Run `os-switch dracaena root@<host>`. The system is built on the server.
   - the ACME account and certificate;
   - the Tailscale identity;
   - the WARP registration;
-  - the agent account's agent logins and Rex's saved sessions (`~/.local/state/rex`).
+  - the agent account's agent logins, Paseo data (`~/.paseo`) and Rex's saved sessions (`~/.local/state/rex`).
 
 ## Reinstall without losing state
 

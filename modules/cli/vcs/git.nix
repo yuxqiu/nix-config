@@ -1,7 +1,8 @@
 {
+  # Whose commits these are (name, email, signing key) is set per host, in its
+  # git.nix.
   flake.modules.homeManager.git =
     {
-      config,
       pkgs,
       ...
     }:
@@ -13,10 +14,6 @@
         enable = true;
 
         settings = {
-          user = {
-            inherit (config.identity) name email;
-          };
-
           init.defaultBranch = "main";
 
           branch.sort = "-committerdate";
@@ -70,7 +67,6 @@
         lfs.enable = true;
 
         signing = {
-          key = config.identity.keys."github-sign";
           format = "ssh";
           signByDefault = true;
         };

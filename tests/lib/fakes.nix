@@ -30,25 +30,17 @@ rec {
     echo "greeting: hello" > "$1"
   '';
 
-  # Proton Pass with one item: the admin key at /root/admin.txt. Logs every
-  # call to /tmp/pass-log; a session exists while /tmp/pass-session does.
-  fakePassCli = pkgs.writeShellScriptBin "pass-cli" ''
+  # pass-fetch with one item, the admin key at /root/admin.txt. Logs every call
+  # to /tmp/pass-log. tests/pass-ssh.nix tests the real one.
+  fakePassFetch = pkgs.writeShellScriptBin "pass-fetch" ''
     echo "$*" >> /tmp/pass-log
-    case "$1" in
-      info) [ -e /tmp/pass-session ] ;;
-      login) touch /tmp/pass-session ;;
-      logout) rm /tmp/pass-session ;;
-      item)
-        [ -e /tmp/pass-session ] || { echo "not logged in" >&2; exit 1; }
-        [ "$*" = "item view --vault-name sops --item-title age-admin --field key" ] || exit 2
-        cat /root/admin.txt
-        ;;
-      *) exit 2 ;;
-    esac
+    [ "$*" = "sops key age-admin" ] || exit 2
+    cat /root/admin.txt
+    printf '\0'
   '';
 
   # sops-tools reading the admin key from the fake Proton Pass.
-  sops-tools = pkgs.callPackage ../../packages/sops-tools.nix { proton-pass-cli = fakePassCli; };
+  sops-tools = pkgs.callPackage ../../packages/sops-tools.nix { pass-fetch = fakePassFetch; };
 
   # The hostFacts of a host without an ephemeral root and without user secrets. A
   # test writes it, with the fields it changes, to /root/host-facts.json.

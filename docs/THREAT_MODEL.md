@@ -48,6 +48,9 @@ VM when a kernel exploit is a concern.
 ### Assets
 
 - The password manager session and its local key in the kernel keyring.
+  `pass-ssh` uses a login of its own, which the user's processes cannot read
+  (`modules/cli/pass-ssh.nix`). It starts from a session that they can spoof
+  (see *Goals*), and the sudo password is typed there.
 - The SSH keys, against unauthorized use.
 - Browser sessions and cookies.
 - API keys and other secrets.
@@ -250,7 +253,7 @@ other templates keep nothing.
 | --- | --- |
 | Internet | SSH: key-only, with passwords and keyboard-interactive off. Root can log in with the owner's key. |
 | Internet | The ports that a proxy server and its certificate renewal use. |
-| Tailnet | The agent web UI, served only there. |
+| Tailnet | The agent web UIs (Paseo, Rex), served only there and without a login. |
 
 ### Assets
 
@@ -260,15 +263,18 @@ other templates keep nothing.
   cannot read them.
 - The coding agents' provider logins in the agent account's home.
 - Work in progress in the agent account.
+- The SSH keys loaded into the agent account's ssh-agent, and the Proton Pass
+  login while `pass-ssh` runs.
 
 ### How untrusted input is contained
 
 The account and the machine isolate agent-run commands.
 
-- Agents run as `snowflake`: key-only login, no sudo, and no Git hosting
-  credentials.
-- Work leaves the server only when the desktop fetches it over the tailnet.
-  Nothing is pushed from the server.
+- Agents run as `snowflake`: key-only login, no sudo, and no stored Git hosting
+  credentials. SSH keys the owner loads are only in the ssh-agent's memory (see
+  *SSH keys for agents*).
+- Work leaves the server when the desktop fetches it over the tailnet, or when an
+  agent pushes with a key the owner loaded.
 - Inside that account, agent-run commands can read the provider logins and
   the work in progress. This risk is accepted, so nothing else of value is
   kept there.
@@ -277,9 +283,20 @@ The account and the machine isolate agent-run commands.
 
 ### Accepted risks
 
-- The agent account's kept state (agent logins, Rex sessions) survives reboots
-  like any kept state. Everything else a hijacked agent leaves is gone at the
-  next reboot (root on tmpfs). On this server, reboots are rare.
+- The agent account's kept state (agent logins, Paseo data, Rex sessions) survives
+  reboots like any kept state. Paseo's schedules are part of it, so a hijacked
+  agent can leave one that starts agents again after a reboot. Everything else
+  a hijacked agent leaves is gone at the next reboot (root on tmpfs). On this
+  server, reboots are rare.
+- Paseo and Rex give a shell in the agent account without a login. For both, the
+  tailnet's access rules decide who can connect. Paseo also answers on the
+  server's own loopback address, so every process on the server can use it. The
+  proxy connects where its clients on the internet ask, but refuses private
+  addresses, the tailnet's included. This is its own default: a `firewall` rule
+  in its secret config that allows them, or a `socks` or `http`
+  inbound, would open both UIs to its clients. Traffic it hands to WARP is not
+  checked; whether WARP connects to this server's own addresses is not
+  tested.
 - A compromised agent account can reach whatever the tailnet lets dracaena
   reach, including services on the desktop. Tailnet access rules are managed
   outside this flake.
@@ -288,6 +305,39 @@ The account and the machine isolate agent-run commands.
   identity.
 - For vulnerabilities in the internet-facing services (SSH, the proxy), the
   only mitigation is to keep the services updated and key-only.
+
+### SSH keys for agents
+
+The owner loads SSH keys from Proton Pass into `snowflake`'s ssh-agent with
+`pass-ssh` (`modules/cli/pass-ssh.nix`). It logs in to Proton Pass on the
+server for the minutes this takes, through `pass-fetch`
+(`packages/pass-fetch.nix`), which `sops-update` and `sops-update-key` also use
+for the admin key on the desktop.
+
+**Met: the agent account's processes cannot read the Proton Pass login.** It
+opens every vault, not only the SSH keys. It lives in a system unit with a user
+of its own, and systemd logs it out when the unit stops, also after a signal or
+a crash. `checks.<system>.pass-ssh` shows that the same attack reads the login
+when the unit runs as the agent account.
+
+**Accepted:**
+
+- **A hijacked agent can use the loaded keys.** The ssh-agent signs for any
+  process of the account, without asking, until the keys are removed. It does
+  not give a loaded key out.
+- **An account hijacked before the keys are loaded can take them.** The
+  ssh-agent is the account's own process: another one can listen on its socket
+  and receive the keys that `pass-ssh` adds. Only the keys named in that run are
+  lost, not the login.
+- **Root on the server can read the login while it exists**, so a kernel exploit
+  in those minutes reaches every vault.
+
+The owner's part:
+
+- Load only keys made for the agents, with no more access than they need.
+- Run `pass-ssh` as root over ssh (`ssh -t root@dracaena pass-ssh …`). A
+  hijacked account controls its own shells: one of those could show a login link
+  of its own, and approving it would hand over Proton Pass.
 
 ## Exit node (ficus)
 

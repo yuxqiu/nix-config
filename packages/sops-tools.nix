@@ -6,11 +6,10 @@
 #   /path/key.txt        an age identity file on this machine (sudo if needed)
 #   [user@]host:/path    an age identity file on that host; it never leaves it
 #
-# Using the admin key logs in to Proton Pass in a private session for this
-# run (its own session directory and key, no keyring needed) and always logs
-# out when the command exits, so no session is left behind.
+# The admin key is fetched once, before anything else, by pass-fetch: it asks
+# for root, logs in to Proton Pass where the user's other processes cannot reach
+# the login, and is logged out again before sops or the editor starts.
 {
-  lib,
   callPackage,
   writeShellApplication,
   symlinkJoin,
@@ -20,30 +19,11 @@
   git,
   neovim,
   openssh,
-  proton-pass-cli,
+  pass-fetch,
   sops,
   yq-go,
 }:
 let
-  # Proton Pass item holding the admin identity (AGE-SECRET-KEY-PQ-1...): a
-  # custom item whose `key` field is hidden, so the apps mask it.
-  adminItem = [
-    "--vault-name"
-    "sops"
-    "--item-title"
-    "age-admin"
-    "--field"
-    "key"
-  ];
-  adminKeyCmd = lib.escapeShellArgs (
-    [
-      "pass-cli"
-      "item"
-      "view"
-    ]
-    ++ adminItem
-  );
-
   # Points sops at the age identity file $1: read directly when this user
   # can, through sudo otherwise. Used both here and on remote hosts.
   useKeyFile = ''
@@ -92,8 +72,8 @@ let
   '';
 
   # `<tool> __complete WORD...` (lib/completion/completion.zsh), answered
-  # before lib-sh runs, so completing makes no temporary directory or
-  # Proton Pass session.
+  # before lib-sh runs, so completing makes no temporary directory and
+  # fetches no key.
   completeSh = ''
     # A key argument: admin or a local key file. [user@]host:/path is not
     # offered: listing a remote path would ssh on every Tab.
@@ -137,28 +117,14 @@ let
     rscp() { scp "''${ssh_opts[@]}" "$@"; }
 
     remote_cleanup=""
-    pass_used=""
     cleanup() {
       if [ -n "$remote_cleanup" ]; then eval "$remote_cleanup" || true; fi
       for sock in "$ssh_ctl_dir"/*; do
         [ -S "$sock" ] && ssh -o "ControlPath=$sock" -O exit _ 2>/dev/null || true
       done
       rm -rf "$ssh_ctl_dir"
-      if [ -n "$pass_used" ]; then pass-cli logout >/dev/null; fi
-      rm -rf "$pass_dir"
     }
     trap cleanup EXIT
-
-    # A private Proton Pass session per run: a fresh session directory on a
-    # tmpfs and a random key that exists only in this process's environment
-    # (key provider "env"), so pass-cli needs no keyring, which a fresh
-    # install may not have, and a session left by a failed logout can't be
-    # decrypted. Each run logs in anyway (pass_session_for).
-    pass_dir="$(mktemp -d -p /dev/shm sops-pass.XXXXXXXX)"
-    export PROTON_PASS_SESSION_DIR="$pass_dir"
-    export PROTON_PASS_KEY_PROVIDER=env
-    PROTON_PASS_ENCRYPTION_KEY="$(head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1)"
-    export PROTON_PASS_ENCRYPTION_KEY
 
     is_remote() {
       case "$1" in
@@ -167,28 +133,36 @@ let
       esac
     }
 
-    # Logs in to Proton Pass when any argument is the admin key. Runs in the
-    # main shell, not a $(...) subshell, so the exit trap sees pass_used.
-    pass_session_for() {
+    # Fetches the admin key when any argument names it: the hidden field `key`
+    # (AGE-SECRET-KEY-PQ-1...) of a custom item, so the apps mask it. It is
+    # kept in an unlinked file on a tmpfs, open in this process and the ones it
+    # starts: never on disk, in an argument or in the environment, and gone with
+    # the last of them. Not a pipe, since sops reads the identities again for
+    # every recipient it tries (sops age/keysource.go, MasterKey.Decrypt).
+    admin_key_file=""
+    fetch_admin_key_for() {
+      local arg admin_key file fd
       for arg in "$@"; do
         if [ "$arg" = admin ]; then
-          pass_used=1
-          if ! pass-cli info >/dev/null 2>&1; then
-            pass-cli login
+          if ! { IFS= read -r -d "" admin_key < <(exec pass-fetch sops key age-admin) && wait "$!"; }; then
+            die "Could not get the admin key from Proton Pass"
           fi
+          file="$(mktemp -p /dev/shm sops-admin.XXXXXXXX)"
+          exec {fd}<>"$file"
+          rm "$file"
+          admin_key_file="/dev/fd/$fd"
+          printf "%s\n" "$admin_key" > "$admin_key_file"
           return
         fi
       done
     }
 
-    # Points sops at the identity of a local key (admin or a path). The
-    # admin key is streamed from Proton Pass by sops itself, so it never
-    # touches the disk or an environment variable.
+    # Points sops at the identity of a local key (admin or a path).
     use_identity() {
       unset SOPS_AGE_KEY SOPS_AGE_KEY_FILE SOPS_AGE_KEY_CMD
       case "$1" in
         admin)
-          export SOPS_AGE_KEY_CMD=${lib.escapeShellArg adminKeyCmd}
+          export SOPS_AGE_KEY_FILE="$admin_key_file"
           ;;
         *)
           use_key_file "$1"
@@ -203,7 +177,7 @@ let
       local recipient
       case "$1" in
         admin)
-          recipient="$(${adminKeyCmd} | age-keygen -y)"
+          recipient="$(age-keygen -y "$admin_key_file")"
           ;;
         *:*)
           recipient="$(rssh -n "''${1%%:*}" cat "$(printf "%q" "''${1#*:}.pub")")"
@@ -252,7 +226,7 @@ let
     coreutils
     git
     openssh
-    proton-pass-cli
+    pass-fetch
     sops
     yq-go
   ];
@@ -281,7 +255,7 @@ let
       fi
       key="$1"
       file="$2"
-      pass_session_for "$key"
+      fetch_admin_key_for "$key"
 
       sops_root="$(find_sops_root)"
       if is_remote "$key"; then
@@ -336,7 +310,7 @@ let
       file="$4"
       case "$mode" in add | remove | replace) ;; *) usage ;; esac
       [ -f "$file" ] || die "No such file: $file"
-      pass_session_for "$decrypt_key" "$key"
+      fetch_admin_key_for "$decrypt_key" "$key"
 
       sops_root="$(find_sops_root)"
       sops_yaml="$sops_root/.sops.yaml"

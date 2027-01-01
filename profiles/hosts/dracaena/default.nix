@@ -26,9 +26,15 @@
         config.flake.modules.nixos.coredump
         config.flake.modules.nixos.ephemeral-root
 
+        # cli
+        config.flake.modules.nixos.pass-ssh
+
         # services
         config.flake.modules.nixos.journald
         config.flake.modules.nixos.sshd
+
+        # dev
+        config.flake.modules.nixos.paseo
 
         # user
         config.flake.modules.nixos.snowflake
@@ -42,6 +48,7 @@
 
         # cli
         config.flake.modules.homeManager.git
+        config.flake.modules.homeManager.openssh-agent
 
         # dev (ai)
         config.flake.modules.homeManager.agents

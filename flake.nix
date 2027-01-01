@@ -113,6 +113,10 @@
         nixpkgs.follows = "nixpkgs";
       };
     };
+    paseo = {
+      url = "github:getpaseo/paseo?ref=v0.23.2";
+      flake = false;
+    };
     preservation = {
       url = "github:nix-community/preservation";
     };

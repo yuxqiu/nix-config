@@ -1,17 +1,21 @@
 {
   flake.modules.homeManager.jj =
     { config, ... }:
+    let
+      inherit (config.programs) git;
+    in
     {
       programs.jujutsu = {
         enable = true;
         settings = {
+          # The host's git identity.
           user = {
-            inherit (config.identity) name email;
+            inherit (git.settings.user) name email;
           };
           signing = {
             behavior = "own";
             backend = "ssh";
-            key = config.identity.keys."github-sign";
+            key = git.signing.key;
           };
         };
       };
