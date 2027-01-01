@@ -1,8 +1,5 @@
 # acpx - headless command-line client for the Agent Client Protocol, with
 # which one coding agent (or a script) runs another.
-#
-# nix-update-git updates `version` and the source hash, not `pnpmDeps.hash`:
-# after an update, set it to "" and build, and nix prints the correct hash.
 {
   lib,
   stdenv,
@@ -16,20 +13,26 @@
 
 stdenv.mkDerivation rec {
   pname = "acpx";
-  version = "0.27.4";
+  version = "0.28.0";
 
   src = fetchFromGitHub {
     owner = "openclaw";
     repo = "acpx";
     rev = "v${version}";
-    hash = "sha256-CF3LZeb9HXYkEfShsJTwVnAMoEUD27UMzpyZzHtO5Bs=";
+    hash = "sha256-CNdyEIEKTA3vExSHx9YJ0wHGI/YRM5ZNC3VzHLZIMjg=";
   };
 
+  # nix-update-git updates `version` and `src.hash`; then set this hash to ""
+  # and build, and nix prints it.
   pnpmDeps = fetchPnpmDeps {
-    inherit pname version src;
+    # fetchPnpmDeps takes no `name`; this gives acpx-<version>-pnpm-deps. The
+    # version makes a hash left from the previous version fail, instead of
+    # reusing that version's dependencies.
+    pname = "${pname}-${version}";
+    inherit src;
     pnpm = pnpm_11;
     fetcherVersion = 5;
-    hash = "sha256-gADYLMskdEZKsfYCLhv2xoIGy9veHpePj+Gi7z3eDyI=";
+    hash = "sha256-/BMsFmG2Rg6VPxkQ/wn6o1uP5lniBSDK9uOlGPP2jaY=";
   };
 
   nativeBuildInputs = [

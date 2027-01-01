@@ -1,5 +1,29 @@
 # Decisions
 
+## 2027-01-01 — Claude Code's `.claude.json` lives in `~/.claude` (replaces "No `CLAUDE_CONFIG_DIR`" in "vm-run storage after review…", 2026-12-07)
+
+- What (owner): `modules/dev/ai/agents/claude.nix` wraps `claude` with `CLAUDE_CONFIG_DIR` set to `programs.claude-code.configDir` (`~/.claude`) and keeps only that directory. acpx's Claude adapter runs the same wrapped command, named in `CLAUDE_CODE_EXECUTABLE` through acpx's `agents.claude.env` (an override built a second 368 MiB adapter, since the host's and the guests' `claude` name different home directories). It applies to the hosts and the VMs, which share the module; each needs a one-time copy (RUNBOOK "vm-run").
+- Why: as a kept file `.claude.json` was a mount of its own, which a rename cannot replace, so Claude Codes running at once could read it half written (owner saw "Configuration error").
+- Evidence (Claude Code 2.1.358, scratch homes, no network): with the variable the file is written in that directory and its inode changes on each save (a rename); six writers at once lost no entry. The guest's built command, started without the variable, writes only `~/.claude/.claude.json`.
+- Rejected: `home.sessionVariables`: the guest's shells don't load them, and `vm-run agent -- claude` starts no login shell. Home Manager sets the variable only for a directory other than `~/.claude`.
+
+## 2027-01-01 — vm-run `forge` hides the host's Nix lock files
+
+- What: an initrd unit in `templates/forge.nix` puts an overlayfs whiteout in the guest store's upper layer for each `*.lock` in the host store that the guest cannot open, before the overlay is mounted.
+- Why: a failed or running host build leaves `<path>.lock`, mode 0600 and root's. virtiofsd runs as the calling user, so the guest's root could not open it and building that path failed with "opening lock file: Permission denied".
+- Evidence: on this host store, 35 such files hidden in 0.4 s; on a scratch overlay a hidden lock can be created again and one left alone still fails. In a NixOS test VM the unit runs once, before the store mount, and the lock is gone (a dangling link stood in for an unreadable file).
+- Rejected: deleting them from the running guest (overlayfs fails the lookup itself, so `rm` gets the same error).
+- Rejected: Nix's `local-overlay-store` (tested with Nix 2.35.6 on this host store and a database snapshot): a new path builds, but a path with a leftover host lock fails with the same error, since Nix locks inside the same kind of overlay. With the locks hidden the same path builds. It is experimental and still needs the snapshot.
+- Research `docs/research/2027-01-01-vm-host-store-lock-files.md`: known upstream and open (NixOS/nix#12142). Nix deletes a lock only when the output is valid, so failed and interrupted builds leave one (tested; 2.36.1 has the same code); the weekly garbage collection removes them. No better option found.
+- Known limit: a lock the host makes after the guest started is not hidden; start a new VM.
+
+## 2027-01-01 — Dependency sets carry the package version in their store name
+
+- What: every `fetchNpmDeps` / `fetchPnpmDeps` result is named `<package>-<version>-…-deps`. `fetchNpmDeps` gets `name = "${pname}-${version}-npm-deps"`; `fetchPnpmDeps` gets `pname = "${pname}-${version}"`, since it sets its own `name` from `pname`.
+- Why: Nix finds a fixed-output path by name and hash. After acpx moved to 0.28.0 with 0.27.4's `pnpmDeps.hash`, the name `acpx-pnpm-deps` was unchanged, so Nix reused 0.27.4's dependencies without a mismatch.
+- Evidence: with the version in the name, 0.27.4's hash fails with a mismatch that prints the right one. The evaluated names of the other npm, Cargo and Go dependency sets already had the version.
+- Rejected: `overrideAttrs { name = …; }` on `fetchPnpmDeps`: an extra layer for the same name.
+
 ## 2026-12-31 — Keys for floating, fullscreen, maximize and lock (replaces the `Mod+F` and `Mod+G` pairs of "Niri floating keybind layout and sticky floats", 2026-10-27)
 
 - What (owner): `Mod+F` / `Mod+Shift+F` toggle floating / switch floating-tiling focus; `Mod+O` / `Mod+Shift+O` fullscreen / windowed fullscreen; `Mod+Shift+R` maximizes the column, next to `Mod+R` for widths. Lock moves from `Mod+Shift+O` to `Mod+Shift+Escape`. `Mod+G` is free. Plain = main action, Shift = companion still holds.

@@ -34,13 +34,13 @@ buildNpmPackage rec {
   # dependencies are vendored here as fixed-output derivations and
   # provisioned in `preBuild` instead.
   dashDeps = fetchNpmDeps {
-    name = "codeburn-${version}-dash-npm-deps";
+    name = "${pname}-${version}-dash-npm-deps";
     src = "${src}/dash";
     hash = "sha256-X3gCMw4bxHpfv5zNmZmWAcpiiTViBWjd8OFUHRNbnPY=";
   };
 
   recapDeps = fetchNpmDeps {
-    name = "codeburn-${version}-recap-npm-deps";
+    name = "${pname}-${version}-recap-npm-deps";
     src = "${src}/recap";
     hash = "sha256-bNzWkPIfHK5aY1i/k1OiKFKb6DkRNOOR9Bw903SI1Ac=";
   };

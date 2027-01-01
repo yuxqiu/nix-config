@@ -1,6 +1,11 @@
 {
   flake.modules.homeManager.claude =
-    { config, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       # Claude Code status line. Renders:
       # "Usage: 34% (resets in 2h 47m)  Context: 56%  [Opus 4.6]"
@@ -40,19 +45,30 @@
           echo "''${segments[*]}"
         '';
       };
+
+      # Claude Code keeps its account, trusted folders and MCP servers in
+      # .claude.json: in the home directory, or in CLAUDE_CONFIG_DIR when that
+      # is set. It saves the file by renaming a new one over it, which a kept
+      # file (a mount of its own) cannot take; then it writes in place, and
+      # another Claude Code can read it half written. Set in the command
+      # rather than the session, because `vm-run agent -- claude` and services
+      # start it without the session's variables.
+      claude-code = pkgs.symlinkJoin {
+        inherit (pkgs.claude-code) pname version meta;
+        paths = [ pkgs.claude-code ];
+        nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/claude \
+            --set-default CLAUDE_CONFIG_DIR ${lib.escapeShellArg config.programs.claude-code.configDir}
+        '';
+      };
     in
     {
       persistence.directories = [ ".claude" ];
-      # Private to the user: it holds the signed-in account's details.
-      persistence.files = [
-        {
-          file = ".claude.json";
-          mode = "0600";
-        }
-      ];
       programs = {
         claude-code = {
           enable = true;
+          package = claude-code;
           enableMcpIntegration = true;
           settings = {
             includeCoAuthoredBy = false;

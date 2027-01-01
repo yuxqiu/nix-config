@@ -73,6 +73,48 @@
           # vm-run does not use.
           fileSystems."/nix/store".overlay.lowerdir = lib.mkForce [ hostStoreMount ];
 
+          # Nix locks an output path through `<path>.lock` beside it, and a
+          # build that fails or is still running on the host leaves that file
+          # in the store, readable by root only. The share is served as the
+          # calling user, so not even the guest's root can open or delete it,
+          # and building that path here would fail with "opening lock file:
+          # Permission denied". A whiteout (a 0/0 character device, kernel
+          # Documentation/filesystems/overlayfs.rst) in the overlay's upper
+          # layer hides each one; it must be there before the overlay is
+          # mounted. Locks the host makes during the run are not covered.
+          boot.initrd.systemd.services.vm-run-host-store-locks =
+            let
+              upperDir = "/sysroot${config.fileSystems."/nix/store".overlay.upperdir}";
+            in
+            {
+              requiredBy = [ "sysroot-nix-store.mount" ];
+              before = [ "sysroot-nix-store.mount" ];
+              # Creates the upper layer's directory (NixOS's overlayfs.nix).
+              requires = [ "rw-sysroot-nix-store.service" ];
+              after = [ "rw-sysroot-nix-store.service" ];
+              unitConfig = {
+                DefaultDependencies = false;
+                RequiresMountsFor = [
+                  "/sysroot${hostStoreMount}"
+                  upperDir
+                ];
+              };
+              serviceConfig = {
+                Type = "oneshot";
+                # The initrd starts the mount's dependencies again after the
+                # mount; the upper layer must not change then.
+                RemainAfterExit = true;
+              };
+              script = ''
+                for lock in /sysroot${hostStoreMount}/*.lock; do
+                  # Store paths that end in .lock (a Cargo.lock) are readable.
+                  if ! { : < "$lock"; } 2>/dev/null; then
+                    mknod "${upperDir}/''${lock##*/}" c 0 0
+                  fi
+                done
+              '';
+            };
+
           # The host database replaces the guest's before the Nix daemon first
           # opens it. Same filesystem (the tmpfs root), so the move is a
           # rename.

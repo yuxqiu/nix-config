@@ -4,6 +4,7 @@
   # Protocol: `acpx claude exec "..."`.
   flake.modules.homeManager.acpx =
     {
+      config,
       lib,
       pkgs,
       ...
@@ -29,7 +30,11 @@
             "acp"
             "--disable-telemetry"
           ];
-          claude.argv = [ (lib.getExe pkgs.claude-agent-acp) ];
+          claude = {
+            argv = [ (lib.getExe pkgs.claude-agent-acp) ];
+            # The adapter's default is nixpkgs' own Claude Code.
+            env.CLAUDE_CODE_EXECUTABLE = lib.getExe config.programs.claude-code.package;
+          };
           codex.argv = [ (lib.getExe pkgs.codex-acp) ];
         };
       };

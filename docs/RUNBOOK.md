@@ -101,7 +101,7 @@ It writes `flake.nix`, updates `flake.lock` for new and removed inputs, and adds
 - To let an input keep its own copy of a nested input, set `inputs.<nested>.autoFollow = false;` on it in the module.
 - `os-update` moves inputs pinned to a tag (`?ref=<tag>`) in the modules, then runs `write-flake`. To hold one back, end its line with `# pin`.
 - "cannot hash the dependencies of ...": nix-update-git can't compute `npmDepsHash` next to a `postPatch` or `patches`, nor `cargoHash` next to `cargoPatches`. It skips that package and updates the rest; `os-update` finishes, then exits 1. For an npm package, set `npmDeps` instead, as in `packages/folio.nix`, so its version still updates.
-- A hash mismatch in `folio-*-npm-deps` or `codeburn-*-npm-deps` after `os-update`: the version moved and the npm hash is set by hand. Put the hash nix prints into `npmDeps.hash` (codeburn also has `dashDeps.hash` and `recapDeps.hash`).
+- A hash mismatch in `folio-*-npm-deps`, `codeburn-*-npm-deps` or `acpx-*-pnpm-deps` after `os-update`: the version moved and the dependency hash is set by hand. Put the hash nix prints into `npmDeps.hash` (codeburn also has `dashDeps.hash` and `recapDeps.hash`; acpx has `pnpmDeps.hash`). The version in these names is what makes an old hash fail: without it Nix silently reuses the previous version's dependencies.
 
 ## Pinned packages
 
@@ -674,13 +674,28 @@ This command creates one review body, not inline GitHub comments. See the [GitHu
 - Templates: `vm-run templates` (agent, forge, offline, untrusted).
 - Completion (zsh, bash): Tab completes subcommands, templates, VM ids (running ones for `attach`/`mount`/`umount`), mapped names and directories. To see what it offers: `vm-run __complete <words…> ""` (one line per candidate, `value<TAB>description`; `@dirs` means a directory).
 - Agent session on a project: `vm-run agent -p ~/proj` (own store image).
-- Agent session on this flake with the host store: `vm-run forge -p ~/.dotfiles`; a `nix build` there reuses what the host has built. Paths the host garbage-collects during a run disappear from the guest.
+- Agent session on this flake with the host store: `vm-run forge -p ~/.dotfiles`; a `nix build` there reuses what the host has built. Paths the host garbage-collects during a run disappear from the guest. A build in the guest that stops at "opening lock file …: Permission denied" hit a lock the host made after the VM started (earlier ones are hidden at boot): start a new VM.
 - SSH agent in one session: `vm-run agent -A -p ~/proj` or `vm-run attach -A <id>` (e.g. to `git push` from the guest). sshure asks in that terminal before each signature; answer no to any prompt you did not cause. Without `-A` no session gets the agent. Fails at once if `SSH_AUTH_SOCK` is not a socket.
 - Size per run: `--cpus N --mem 12G` (not exactly 2G on x86_64: microvm.nix issue #171).
 - Backend: each host names one in its `profiles/hosts/<host>/vm-run.nix` (`programs.vm-run.backend = "qemu"`, the files in `modules/virtualization/vm-run/_backends/`), plus its guest settings in `programs.vm-run.guest` (cedrus: `microvm.cpu = "Skylake-Client-v4"`). The QEMU backend needs `/dev/kvm`; without it a run fails at start.
 - Changing networks: the destination filter is made from the host's routes when a VM starts. Stop VMs before changing Wi-Fi, VPNs or routes and start them again; a LAN joined while a VM runs is blocked only where a fixed non-public range covers it.
 - Agent logins: `agent` and `forge` share the storage `agent` (`~/.local/share/vm-run/storage/agent`), separate from the host's logins. Log in once inside a VM (`claude`, `codex login --device-auth`, `opencode auth login`, …); later runs keep it. Reset: delete that directory while no agent/forge VM runs.
 - Map or unmap a directory in a running VM: `vm-run mount [--ro] <id> DIR [NAME]`, `vm-run umount <id> NAME` (refused while a guest process uses it).
+
+### One-time copy of Claude Code's `.claude.json` into `~/.claude`
+
+Generations before 2027-01-01 kept `~/.claude.json` as a file of its own; Claude Code now reads `~/.claude/.claude.json` (`CLAUDE_CONFIG_DIR`, set in the `claude` command). Without the copy it starts as on a first run: no trusted folders, no MCP servers added by hand. Close every Claude Code and stop the agent/forge VMs, then, just before switching:
+
+```sh
+# the host's own, on each host
+cp -p ~/.claude.json ~/.claude/.claude.json
+# the one the agent and forge VMs share, on a host that runs them
+(cd ~/.local/share/vm-run/storage/agent/home/user && cp -p .claude.json .claude/.claude.json)
+```
+
+After a reboot, once Claude Code shows the old settings, delete the originals: `/persist$HOME/.claude.json` and `~/.local/share/vm-run/storage/agent/home/user/.claude.json`.
+
+If Claude Code reports "Configuration error" before the switch, exit and start it again; "Reset to default configuration" discards the settings.
 
 ## Agent skills
 

@@ -11,16 +11,16 @@
 
 buildNpmPackage rec {
   pname = "feynman";
-  version = "0.5.94";
+  version = "0.5.95";
 
   src = fetchFromGitHub {
     owner = "Companion-Inc";
     repo = "feynman";
     rev = "v${version}";
-    hash = "sha256-kqBa9DBGmgb0c+ZkJhy/HjA2PdH8ObhtvFdzlPjag4c=";
+    hash = "sha256-mwR0i47Y7OJpph+1h3DRHZrBNIvaIU7cvCmW+8zYwdY=";
   };
 
-  npmDepsHash = "sha256-P1xa8i18EX0CDRbYibRfCS8UG8rqaYjx9mYEYYLQjL4=";
+  npmDepsHash = "sha256-3WsWeRGjZ8RHdNHyPcP8QXnLOBtG5i8+EtIx2ctIZKM=";
 
   nativeBuildInputs = [ makeWrapper ];
 
