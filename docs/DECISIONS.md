@@ -1,5 +1,12 @@
 # Decisions
 
+## 2027-01-02 — `prune-pins` removes pins with `jq`, not `mvs` (replaces the use of `mvs lock rm` in "Failing nixpkgs builds pinned in `multiverse.lock`…", 2026-12-28)
+
+- What (owner): `prune-pins` deletes the pin from `multiverse.lock` with `jq`, so no host installs `mvs`. Pinning by hand does not use it either (RUNBOOK, "Pinned packages"): `nix eval` reads the same index, which names the revision of each cached build, so no revision is searched for or fetched. Checked on seven versions of six packages: each revision evaluates to the path given. It reads the index files directly (multiverse's library does not give the revision), so a change of their format breaks the command, not the pins. The lock format, `readLock` and the input stay.
+- Why: `prune-pins` used `mvs` for that one command, and no cache has it. It is compiled with the Rust and GCC of multiverse's own nixpkgs revision. Without it, a full build of dracaena fetches 7.2 GiB unpacked instead of 9.5 (1.7 GiB of download instead of 2.2) and builds 92 fewer derivations (`nix build --dry-run`, before and after).
+- Evidence: `mvs lock rm` only removes the key and writes the file as pretty-printed JSON (multiverse `d2c6ab3`, `mvs/src/lock.rs`), and `jq .` reproduces our file byte for byte. In a scratch copy with an extra `hello` pin, `prune-pins` removed only `hello` and left the file identical to the original; with the cache unreachable it exits 1 and changes nothing.
+- The lock `version` that `mvs` checked is still checked: `readLock` refuses one it does not know at every evaluation (`multiverse.nix`, `lockVersion`).
+
 ## 2027-01-02 — mosh is back as `sshx`, its UDP ports open on the servers (replaces the removals of mosh and of the `sshx` alias below)
 
 - What (owner): `homeManager.ssh` installs mosh with the zsh alias `sshx = "mosh"`; `nixos.sshd` turns on `programs.mosh`, so dracaena and ficus have `mosh-server` and accept UDP 60000-61000 on every interface.
@@ -71,7 +78,7 @@
 - Dynamic QEMU, not `preferStaticEmulators`: nothing there runs x86_64 programs in another root, and `pkgsStatic.qemu-user` for aarch64 is not on cache.nixos.org while `qemu-user` is.
 - Accepted: any x86_64 program now runs on dracaena through QEMU, with the rights of the user who starts it.
 - Evidence: evaluated on the commit before the agent-browser pin, the procedure lists exactly `agent-browser-0.45.0` for dracaena; on the tree with the pin it lists nothing. dracaena evaluates with `extra-platforms = x86_64-linux`. Not run: an x86_64 build on dracaena.
-- dracaena also gets `os-update` (which runs `prune-pins`) and keeps `~/.cache/nix`: fetched inputs would otherwise fill the tmpfs root, which is memory. Cost: a full build fetches 9.5 GiB instead of 5.1, since nix-update-git and mvs are compiled there.
+- dracaena also gets `os-update` (which runs `prune-pins`) and keeps `~/.cache/nix`: fetched inputs would otherwise fill the tmpfs root, which is memory. Cost: a full build fetches 7.2 GiB instead of 5.1, since nix-update-git is compiled there.
 - `bot` may read the private `nix-secrets` (owner), which `nix flake update` fetches, with the login key loaded by `pass-ssh`. A hijacked agent can then read it; this flake takes the proxy's domain and the ACME email from it.
 - Rejected: cedrus as a remote builder (a laptop, often off); automatic garbage collection during builds with `min-free` (dropped by the owner before).
 

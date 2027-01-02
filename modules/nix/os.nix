@@ -53,7 +53,6 @@
           pkgs.coreutils
           pkgs.curl
           pkgs.jq
-          inputs.multiverse.packages.${pkgs.stdenv.hostPlatform.system}.mvs
         ];
         text = ''
           pins_file=multiverse.lock
@@ -128,9 +127,10 @@
             fi
           done
 
-          for name in "''${drop[@]}"; do
-            mvs lock rm --file "$pins_file" "$name" > /dev/null
-          done
+          if [ "''${#drop[@]}" -gt 0 ]; then
+            kept="$(jq 'del(.pins[$ARGS.positional[]])' "$pins_file" --args "''${drop[@]}")"
+            printf '%s\n' "$kept" > "$pins_file"
+          fi
         '';
       };
 

@@ -92,7 +92,7 @@ Measured 2027-01-02, with nothing in the store:
 | Host | Memory to evaluate | Fetched for a full build |
 | --- | --- | --- |
 | `cedrus` | 5.8 GB | about the system's 40 GiB |
-| `dracaena` | 1.3 GB | 9.5 GiB, with the tools to build its own packages |
+| `dracaena` | 1.3 GB | 7.2 GiB, with the tools to build its own packages |
 | `ficus` | 0.7 GB | 2.3 GiB |
 
 1. Evaluate one host at a time, and list the packages it would build that the base revision does not. Nothing is built or fetched except flake inputs. From the flake root, in bash:
@@ -170,35 +170,47 @@ It writes `flake.nix`, updates `flake.lock` for new and removed inputs, and adds
 
 `multiverse.lock` (nixpkgs-multiverse's lock format) lists nixpkgs packages taken from an older nixpkgs revision because cache.nixos.org lacks nixpkgs' build of them (it failed, or Hydra did not build it); why each is pinned is in DECISIONS. A pin's name is the package's attribute path (`opencode`, `pkgsStatic.qemu-user`). `os-update` runs `prune-pins` after `nix flake update`: it removes every pin whose nixpkgs build, at the new lock, is on cache.nixos.org for each host system it is available on, and prints why it keeps the others. It exits non-zero without changing anything when cache.nixos.org cannot be reached.
 
-`mvs` is the multiverse's CLI: `nix shell --inputs-from . multiverse#mvs`. Run it from the flake root (it reads and writes `./multiverse.lock`).
+Run the commands below from the flake root. They read the index through the `multiverse` input's Nix library; its CLI, `mvs`, is not needed (no cache has it, so it would be compiled).
 
 To pin a package `<attr>` that cache.nixos.org lacks (find them with `nix build <host toplevel> --dry-run`: a nixpkgs package under "will be built" whose derivation equals `nix eval --raw nixpkgs/<locked rev>#<attr>.drvPath`):
 
 1. Confirm the failure and find the last good build: `nix shell nixpkgs#hydra-check -c hydra-check --channel unstable --arch x86_64-linux <attr>` (and `--arch aarch64-linux`). Note the failing build's link for DECISIONS. A failure caused by a dependency shows as "Dependency failed"; its build page names the dependency.
-2. Get the store path of the newest build of that version Hydra finished: `mvs path <attr>@<version>`. The index steps back past builds that failed, so this is a cache hit. If no build of that version is proven cached, it says so and lists the versions that have one: pick the newest of those.
-3. Find the newest revision that builds exactly that path. `<first>` is the first date of the version's run, from `mvs query when <attr> <version>`:
+2. List every version that Hydra built, each with the store path of its newest build (`path`) and the pin for the nixpkgs revision that build is from (`pin`). It takes seconds and fetches only multiverse's index:
 
    ```sh
-   nix eval --raw --impure --expr '
+   nix eval --json --impure --expr '
    let
-     attr = "<attr>"; target = "<store path from step 2>"; first = "<first>";
-     mv = (builtins.getFlake (toString ./.)).inputs.multiverse.lib.mkMultiverse { system = "x86_64-linux"; };
-     builds = r: let o = builtins.tryEval (mv.at r.rev).${attr}.outPath; in o.success && o.value == target;
-     hits = builtins.filter builds (builtins.filter (r: r.date >= first) mv.revisions);
-   in if hits == [ ] then throw "no revision builds ${target}" else (builtins.elemAt hits (builtins.length hits - 1)).rev'
+     attr = "<attr>"; system = "x86_64-linux";
+     multiverse = (builtins.getFlake (toString ./.)).inputs.multiverse;
+     mv = multiverse.lib.mkMultiverse { inherit system; };
+     data = builtins.fromJSON (builtins.readFile "${multiverse}/data-pins.json");
+     read = name: builtins.fromJSON (builtins.readFile (builtins.fetchTree {
+       type = "file"; url = "${data.baseUrl}/${data.files.${name}.tag}/${name}"; inherit (data.files.${name}) narHash;
+     }).outPath);
+     closed = read "outpaths-${system}.json"; current = read "tip-outpaths-${system}.json";
+     # version -> [ digest name offset ]; name is left out when it is attr-version.
+     builds = (closed.attrs.${attr} or { }) // (current.attrs.${attr} or { });
+     field = i: default: build: if builtins.length build > i then builtins.elemAt build i else default;
+     offsets = builtins.listToAttrs (builtins.genList (i: { name = builtins.elemAt mv.revs i; value = i; }) (builtins.length mv.revs));
+     pin = version: build: let
+       # Without an offset the build is from the newest revision with that
+       # version, among those the data covers.
+       newest = offsets.${(mv.lifetimeOf attr version).latestLabel};
+       covered = current.revisionCount - 1;
+       offset = field 2 (if newest < covered then newest else covered) build;
+     in {
+       path = "/nix/store/${builtins.head build}-${field 1 "${attr}-${version}" build}";
+       pin = { inherit (builtins.elemAt mv.revisions offset) rev date; label = builtins.elemAt mv.revs offset; inherit version; };
+     };
+   in builtins.mapAttrs pin builds'
    ```
 
-4. Add the pin by hand (`mvs lock add` takes the newest revision shipping the version, which is the failing build). `mvs --json query rev <rev>` gives the `rev`, `label` and `date`:
+   Take the newest version. One that is not listed has no build there.
+3. Add its `pin` by hand as `"<attr>": { … }` under `pins` in `multiverse.lock`, sorted by name, then check that `nix eval --raw .#nixosConfigurations.<host>.pkgs.<attr>.outPath` prints its `path` (on an x86_64 host).
 
-   ```json
-   "<attr>": { "rev": "<40-char rev>", "label": "<label>", "version": "<version>", "date": "<date>" }
-   ```
-
-   under `pins` in `multiverse.lock`, then check that `mvs lock status` reads it.
-
-   The index has no entries for attributes inside a package set (`pkgsStatic.qemu-user`), so steps 2 and 3 don't apply to them. For those, take the newest revision of `mv.revisions` whose output of the attribute is on the cache (`curl -s -o /dev/null -w '%{http_code}' https://cache.nixos.org/<hash>.narinfo` answers 200). `readLock` accepts only revisions in the index.
-5. Record the pin, the failing Hydra build and the revision chosen in DECISIONS.
-6. Build-check: every use of `pkgs.<attr>` now gets the pinned build. A package from a flake input sees the overlay only when the input builds it from the `pkgs` it is given (its module's `package` default or its overlay); one built from the input's own nixpkgs import (`inputs.<x>.packages.<system>`) does not. Check with `nix-store -q --references` on its derivation that the pinned version is the one used. When nixpkgs builds it again, `os-update` removes the pin.
+   The index has no entries for attributes inside a package set (`pkgsStatic.qemu-user`), so step 2 doesn't apply to them. For those, take the newest revision of `mv.revisions` (`mv` as in step 2; its `label` is the date and the first 12 characters of `rev`) whose output of the attribute is on the cache (`curl -s -o /dev/null -w '%{http_code}' https://cache.nixos.org/<hash>.narinfo` answers 200). `readLock` accepts only revisions in the index.
+4. Record the pin, the failing Hydra build and the revision chosen in DECISIONS.
+5. Build-check: every use of `pkgs.<attr>` now gets the pinned build. A package from a flake input sees the overlay only when the input builds it from the `pkgs` it is given (its module's `package` default or its overlay); one built from the input's own nixpkgs import (`inputs.<x>.packages.<system>`) does not. Check with `nix-store -q --references` on its derivation that the pinned version is the one used. When nixpkgs builds it again, `os-update` removes the pin.
 
 ## Formatting and lint checks
 
