@@ -30,13 +30,12 @@
           };
         }
         // lib.optionalAttrs stylixTheme { theme.name = "stylix"; };
-        tui = lib.mkIf stylixTheme (lib.mkForce { });
       };
 
       warnings = lib.optional (stylixTheme && !lib.hasInfix "tui = " stylixTarget) ''
         opencode.nix: Stylix's opencode target no longer sets programs.opencode.tui.
         If it now selects its theme through programs.opencode.cli, remove
-        stylixTheme, stylixTarget, cli.theme.name, the tui override and this warning.
+        stylixTheme, stylixTarget, cli.theme.name and this warning.
       '';
 
       skills.destinations.opencode = ".config/opencode/skills";
