@@ -270,19 +270,25 @@ other templates keep nothing.
 
 The account and the machine isolate agent-run commands.
 
-- Agents run as `bot`: key-only login, no sudo, and no stored Git hosting
-  credentials. SSH keys the owner loads are only in the ssh-agent's memory (see
-  *SSH keys for agents*).
+- Agents run as `bot`: key-only login and no sudo. SSH keys the owner
+  loads are only in the ssh-agent's memory (see *SSH keys for agents*). The
+  GitHub login of `gh` is stored in the account's home.
 - Work leaves the server when the desktop fetches it over the tailnet, or when an
-  agent pushes with a key the owner loaded.
-- Inside that account, agent-run commands can read the provider logins and
-  the work in progress. This risk is accepted, so nothing else of value is
+  agent pushes with a key the owner loaded or with the login of `gh`.
+- Inside that account, agent-run commands can read the provider logins, the
+  GitHub login and the work in progress. This risk is accepted, so nothing else of value is
   kept there.
 - When the desktop fetches work, it pulls Git objects, not configuration or
-  hooks. The owner reviews the work before running or merging it.
+  hooks. The owner reviews such work before running or merging it. What
+  agents push to GitHub does not wait for that (see *SSH keys for agents*).
 
 ### Accepted risks
 
+- A hijacked agent can take the GitHub login of `gh` and use it anywhere, until the
+  owner revokes it on GitHub. It belongs to the bot's own account, and gives read
+  and write access to every repository that account can reach, private ones
+  included, and lets it comment and open pull requests as
+  the bot. The agents need it to maintain private projects.
 - The agent account's kept state (agent logins, Paseo data, Rex sessions) survives
   reboots like any kept state. Paseo's schedules are part of it, so a hijacked
   agent can leave one that starts agents again after a reboot. Everything else
@@ -329,15 +335,21 @@ when the unit runs as the agent account.
   ssh-agent is the account's own process: another one can listen on its socket
   and receive the keys that `pass-ssh` adds. Only the keys named in that run are
   lost, not the login.
-- **A hijacked agent can read the private `nix-secrets` repository** while the
-  bot's login key is loaded: updating this flake's inputs there needs it. This
+- **A hijacked agent can read the private `nix-secrets` repository**, with the
+  bot's login key or the login of `gh`: updating this flake's inputs there needs it. This
   flake reads only the proxy's domain and the ACME email from it.
+- **A hijacked agent can push to this repository**, and agents
+  push to `main` without a review by the owner. What is there runs as root on a host once
+  the owner switches it, so reading the new commits before a switch is the only
+  check by a person. The same holds for the projects the bot can push to.
 - **Root on the server can read the login while it exists**, so a kernel exploit
   in those minutes reaches every vault.
 
 The owner's part:
 
 - Load only keys made for the agents, with no more access than they need.
+- Make the bot a collaborator only where agents should work: both the login key
+  and `gh` reach every repository of its account.
 - Run `pass-ssh` as root over ssh (`ssh -t root@dracaena pass-ssh …`). A
   hijacked account controls its own shells: one of those could show a login link
   of its own, and approving it would hand over Proton Pass.

@@ -1,5 +1,18 @@
 # Decisions
 
+## 2027-01-02 — `gh` on dracaena is logged in as the bot (replaces "Paseo without a standing GitHub token…", 2026-11-03, for dracaena)
+
+- What (owner): dracaena includes `homeManager.gh`, which keeps the login of `yuxqiu-bot`, made in the browser. Agents find with it the repositories the bot is a collaborator on, private ones included, and work with issues and pull requests.
+- Why: agents should maintain private projects too, and the list needs no upkeep.
+- Accepted (owner): the login has the scope `repo`, so every process of `bot` can write to each repository the bot can reach, also when no SSH key is loaded, and speak as the bot. It is the bot's account, not the owner's.
+- Evidence: run on dracaena, `gh api user/repos` lists the bot's private repositories.
+- Rejected: a classic token without scopes (reads only public information, by GitHub's documentation); a fine-grained token (GitHub does not support them for repositories where the account is a collaborator).
+
+## 2027-01-02 — GitHub's host key for `bot` on dracaena
+
+- What: `~/.ssh/known_hosts2` from `profiles/hosts/dracaena/git.nix` (owner: at user level, not `programs.ssh.knownHosts`).
+- Why: `bot`'s known_hosts is on the tmpfs root, and an unattended agent cannot answer ssh's question about a new host.
+
 ## 2027-01-02 — Axel dropped; unused modules, `~/.local/share/dankcal` and visible password prompts stay (replaces "Axel on cedrus…", 2026-12-07)
 
 - Axel was removed on purpose (owner): no module, flake input or kept path is left.

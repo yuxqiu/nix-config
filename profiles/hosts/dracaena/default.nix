@@ -48,6 +48,7 @@
           config.flake.modules.homeManager.base
 
           # cli
+          config.flake.modules.homeManager.gh
           config.flake.modules.homeManager.git
           config.flake.modules.homeManager.openssh-agent
 
