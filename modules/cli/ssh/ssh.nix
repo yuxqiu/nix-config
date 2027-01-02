@@ -3,6 +3,7 @@
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     {
@@ -38,5 +39,10 @@
         includes = [ "config.d/*" ];
         enableDefaultConfig = false;
       };
+
+      # ssh for slow links: mosh shows typed characters before the server
+      # echoes them. The server needs mosh-server (modules/services/sshd.nix).
+      home.packages = [ pkgs.mosh ];
+      programs.zsh.shellAliases.sshx = "mosh";
     };
 }

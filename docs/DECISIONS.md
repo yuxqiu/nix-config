@@ -1,5 +1,14 @@
 # Decisions
 
+## 2027-01-02 — mosh is back as `sshx`, its UDP ports open on the servers (replaces the removals of mosh and of the `sshx` alias below)
+
+- What (owner): `homeManager.ssh` installs mosh with the zsh alias `sshx = "mosh"`; `nixos.sshd` turns on `programs.mosh`, so dracaena and ficus have `mosh-server` and accept UDP 60000-61000 on every interface.
+- Why: typing over ssh lagged, and mosh, which echoes locally, was much better when the owner tried it. The old alias never worked as meant (an alias drops `"$@"`) and no host had a mosh server.
+- Accepted (owner): a running `mosh-server` can be reached from the internet (dracaena) and the LAN (ficus). Without the ports mosh works over the tailnet only, where tailscaled accepts all traffic from its interface (v1.106.7, `util/linuxfw/iptables_runner.go`, `addBase4`).
+- `withUtempter = false`: no setgid `utempter` wrapper; `who` does not list mosh sessions.
+- Rejected: the package alone with the ports closed (tailnet only); screen or tmux inside `sshx` (the owner does not need sessions to outlive the terminal).
+- sshfs.nvim stays: `:connect ssh://` runs Neovim on the remote, so typing would lag, and it loses the nixvim config (it copies only `stdpath("config")` and starts the unwrapped binary; Neovim 0.13.0, `lua/vim/net/_ssh.lua`).
+
 ## 2027-01-02 — Paseo loads its plugins from a copy under /run (replaces the store paths and "Cost" in "Paseo's plugins are declared in the flake", 2027-01-02)
 
 - What (owner): the service copies the declared plugins to `/run/paseo-plugins` before each start, and `config.json` names the copies.
@@ -1230,14 +1239,12 @@
 - Restore the `duxlabs-dev/dux-calendar` flake input and Home Manager module with `programs.dank-calendar.enable = true` and `systemd.enable = false`. This supersedes removing the standalone calendar package. The user starts dcal manually.
 - Leave Dux API connections enabled. The user accepted them after learning that the registry-disable policy does not cover every API request. Do not add the proposed OpenSnitch block or disable registries.
 
-
 ## 2026-10-21 — Hostname-only SSH aliases and simple backup checks
 
 - Generate SSH `HostName` entries from the existing `my.tailnetHosts` registry. Set no alias-specific `User` and add no automatic administration alias; callers select the account with `user@alias`.
 - Enable the standard Restic consistency check after both existing backup jobs. Keep the daily home schedule, manual iPhone operation, repositories, and retention policy.
 - Use systemd status and journal output for failures. The user chose to omit custom last-success timestamps, health-monitor timers, and alerts.
 - Document selective restoration into a separate directory with content verification. Formatting/lint checks and an update-review helper remain proposals outside this accepted scope.
-
 
 ## 2026-10-21 — Short SSH aliases and executable lint checks
 
@@ -1246,7 +1253,6 @@
 - Preserve the existing Nix style instead of refactoring the repository to introduce the checks: Deadnix skips function/module argument declarations; Statix disables `manual_inherit_from`, `useless_parens`, `empty_pattern`, and `repeated_keys`. Other findings fail.
 - Host-only NixOS output names are recommended after a naming survey, but the user asked to understand conventions before renaming. No output, directory, internal module, runtime hostname, user, secret identifier or tailnet destination has been renamed. Any output-key migration remains a separate next action.
 
-
 ## 2026-10-21 — Rename host profiles to machine names
 
 - Use `cedrus` and `dracaena` as NixOS output keys, profile directories, internal host module names, and tailnet registry keys. Update generated app/check names and operational references together; remove the old output keys.
@@ -1254,13 +1260,11 @@
 - Generate hostname-only SSH aliases directly from the renamed registry keys; suffix parsing is no longer needed.
 - The user additionally authorized the private filename rename. Renamed `snowflake-dracaena.nix` to `dracaena.nix` in the separate `nix-secrets` repository, committed and pushed it as `a1630b9`, then updated only that flake input's lock node. Private file contents are byte-identical; repository/input key remains `nix-secrets`. The user chose to finish with desktop build checks and both-host evaluation, without a completed ARM build after SSH transfer failed.
 
-
 ## 2026-10-21 — Keep only the repeated-keys Statix exemption
 
 - Disable only `repeated_keys`; re-enable `manual_inherit_from`, `useless_parens` and `empty_pattern`.
 - Resolve the six existing findings with small syntax changes instead of keeping those three policy exemptions. Unused module arguments use `_:` where the module framework supplies the argument.
 - The separate Deadnix argument exemptions remain unchanged.
-
 
 ## 2026-10-24 — OpenCode 2 CLI preferences
 
@@ -1556,7 +1560,6 @@ Replaces the `localsend-port` part of the round-1 review entry ("LocalSend's por
 - Refines the management-integration status in "Private work propagation for sandboxed VM helpers". Guest/workflow/isolation compatibility passes, while a direct external destroy RPC stops the VM and returns EOF as the private daemon is torn down. Current CLI cleanup and the domain-event owner compete over daemon lifetime. Resolve ownership rather than adding a delay. [Evidence](research/archive/vm-run-libvirt-handoff.md).
 - Preserve the preferred libvirt direction from "Aim for libvirt-managed vm-run lifecycle". Its lifecycle, device/helper APIs and standard tools remain valuable. The per-run daemon scaffold intentionally retained existing CLI bookkeeping for compatibility tests; its added line count does not establish a verdict against libvirt. Recommend investigating one shared rootless manager with per-VM isolation before adding more private-domain discovery machinery. No implementation of a shared service/hook or security-policy change authorized by the owner's clarification questions alone.
 
-
 ## 2026-12-21 — Shared libvirt candidate validated; adoption condition remains
 
 - Owner explicitly authorized design exploration and routine implementation choices, preserving the current CLI/functions, and optional CH review. This supersedes the lack-of-design-authorization status in "Libvirt compatibility does not settle management ownership", without authorizing activation or relaxing CPU/identity/network policy.
@@ -1566,7 +1569,6 @@ Replaces the `localsend-port` part of the round-1 review entry ("LocalSend's por
 - POSIX ACLs work at the export root. Both existing production QEMU and the candidate reject ACL writes on announced mapped submounts; cause not established. Preserve the existing behavior rather than claim a libvirt regression or silently change mapping semantics.
 - Optional stock CH review finds a concrete driver gap: libvirt12.8 rejects filesystem devices, confirmed by define/validate and pinned/current source. No CH restoration, custom driver/device API or CPU-policy change is selected.
 - Production remains unchanged: the saved candidate adds 62 lines across the changed management/guest-glue files (1,073 to 1,135). This does not meet the net-reduction condition in "QEMU-only vm-run after the experiment". Do not silently replace that condition with ownership/tooling benefits; let the owner decide. Pre-boot cancellation/recovery also needs focused review before migration. Research remains unstaged; unrelated staged agent wording and approved mount/threat-model changes are preserved.
-
 
 ## 2026-12-21 — Adopt shared rootless libvirt management for vm-run
 

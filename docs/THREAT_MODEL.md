@@ -251,7 +251,7 @@ other templates keep nothing.
 
 | Where | What |
 | --- | --- |
-| Internet | SSH: key-only, with passwords and keyboard-interactive off. Root can log in with the owner's key. |
+| Internet | SSH: key-only, with passwords and keyboard-interactive off. Root can log in with the owner's key. UDP 60000-61000: a running mosh session, which takes only packets encrypted with the key it got over SSH. |
 | Internet | The ports that a proxy server and its certificate renewal use. |
 | Tailnet | The agent web UIs (Paseo, Rex), served only there and without a login. |
 
@@ -364,8 +364,8 @@ The owner's part:
 
 | Where | What |
 | --- | --- |
-| LAN (Ethernet, or any Wi-Fi network it has joined) | SSH: key-only, with passwords and keyboard-interactive off. Root can log in with the owner's key. |
-| Tailnet | The same SSH. Exit-node traffic from tailnet devices that pick ficus. |
+| LAN (Ethernet, or any Wi-Fi network it has joined) | SSH: key-only, with passwords and keyboard-interactive off. Root can log in with the owner's key. UDP 60000-61000: a running mosh session, which takes only packets encrypted with the key it got over SSH. |
+| Tailnet | The same SSH and mosh. Exit-node traffic from tailnet devices that pick ficus. |
 | USB-C port, HDMI and keyboard | A root login prompt that asks for root's password (`profiles/hosts/ficus/console.nix`, `password.nix`). |
 
 ### Assets

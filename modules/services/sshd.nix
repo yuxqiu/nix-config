@@ -32,6 +32,18 @@
         config.identity.keys."general-ssh"
       ];
 
+      # mosh-server, which a mosh client starts over SSH and then reaches on a
+      # UDP port from 60000 to 61000, open on every interface (written out,
+      # though it is the upstream default). Accepted risk: anyone who reaches
+      # the host reaches a running mosh-server, which takes only packets
+      # encrypted with its session's key (docs/THREAT_MODEL.md).
+      programs.mosh = {
+        enable = true;
+        openFirewall = true;
+        # No setgid utempter wrapper; `who` does not list mosh sessions.
+        withUtempter = false;
+      };
+
       # OpenSSH serves the host, so Tailscale SSH stays off: its browser
       # check would hang non-interactive ssh (deploys, git fetch). `up`
       # flags apply only on first join; `set` turns it off on a live node.
