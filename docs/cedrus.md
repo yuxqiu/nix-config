@@ -10,8 +10,8 @@
 ## Ephemeral root
 
 `/` is a tmpfs. [docs/persistence.md](persistence.md) explains how it
-works and how to keep new paths; the README's
-[*Setting up a machine*](../README.md#setting-up-a-machine) covers setting up
+works and how to keep new paths;
+[*Setting up a machine*](setup.md) covers setting up
 another one.
 
 Host-only kept paths are in `profiles/hosts/cedrus/persistence.nix`. They

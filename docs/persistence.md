@@ -17,8 +17,8 @@ Hosts using it: `cedrus` ([docs/cedrus.md](cedrus.md)), `dracaena`
 ([docs/dracaena.md](dracaena.md)) and `ficus` ([docs/ficus.md](ficus.md)).
 
 To set up a machine with an ephemeral root, follow
-[*Setting up a machine*](../README.md#setting-up-a-machine) in the README. It
-covers both install routes: a remote host laid out by disko, and a desktop
+[*Setting up a machine*](setup.md). It
+covers the install routes, such as a remote host laid out by disko and a desktop
 from the graphical installer converted in place.
 
 ## How a boot goes
@@ -131,7 +131,7 @@ persistence.directories = [
   {
     directory = "/var/lib/lockdown";
     inherit (config.services.usbmuxd) user group;
-    mode = "2775";
+    mode = config.persistence.programSetsMode;
   }
 ];
 ```

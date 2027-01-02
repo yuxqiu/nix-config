@@ -261,7 +261,8 @@ other templates keep nothing.
 - The host's tailnet membership (its auth key).
 - The two items above are sops secrets owned by root. The agent account
   cannot read them.
-- The coding agents' provider logins in the agent account's home.
+- The coding agents' provider logins and the bot account's `gh` login in the
+  agent account's home.
 - Work in progress in the agent account.
 - The SSH keys loaded into the agent account's ssh-agent, and the Proton Pass
   login while `pass-ssh` runs.

@@ -9,8 +9,9 @@
 
 ## Accounts
 
-- **`bot`** runs the coding agents. It has key-only SSH, no sudo, and no
-  stored Git hosting credentials. SSH keys are loaded into its ssh-agent by hand
+- **`bot`** runs the coding agents. It has key-only SSH and no sudo. Its only
+  stored Git hosting credential is the bot account's own `gh` login
+  (`homeManager.gh`). SSH keys are loaded into its ssh-agent by hand
   (RUNBOOK, "SSH keys from Proton Pass").
 - **Root** logs in over SSH with the owner's key.
 
@@ -34,7 +35,7 @@ every host (RUNBOOK, "Check every host on a small machine").
   - the ACME account and certificate;
   - the Tailscale identity;
   - the WARP registration;
-  - the agent account's repositories (`~/dev`; clone projects there), agent logins, Paseo data (`~/.paseo`) and Rex's saved sessions (`~/.local/state/rex`).
+  - the agent account's repositories (`~/dev`; clone projects there), agent logins, the `gh` login, `~/.cache/nix`, Paseo data (`~/.paseo`) and Rex's saved sessions (`~/.local/state/rex`).
 
 ## Reinstall without losing state
 
@@ -52,4 +53,5 @@ The command does the following:
    boot.
 
 Nothing is regenerated, and `.sops.yaml` does not change. `--build-on remote`
-is needed because the server is aarch64.
+builds on the server itself: cedrus would build aarch64 under emulation, which
+is slow.

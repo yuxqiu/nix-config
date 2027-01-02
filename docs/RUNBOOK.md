@@ -1,6 +1,6 @@
 # Runbook
 
-Operational commands for building, checking, and running this flake's hosts. To set up a new machine, follow the README section "Setting up a machine".
+Operational commands for building, checking, and running this flake's hosts. To set up a new machine, follow [setup.md](setup.md).
 
 ## Build check
 
@@ -135,7 +135,7 @@ Measured 2027-01-02, with nothing in the store:
 
    `404` means Hydra failed or did not build it: pin it in `multiverse.lock` ("Pinned packages" below), then run step 1 again. Do not build it here. `prune-pins` removes the pin later. Unfree packages (Slack, Zoom, Claude Code) are never on cache.nixos.org and only repackage a download, so they are built like the repo's own.
 
-3. Build the remaining packages one at a time, and free the space after each:
+3. Leave out the DMS suite (`dms-shell`, `dms-greeter`, `dms-plugin-*`, `dsearch`, `dux-qt-runtime`): every update rebuilds it and it usually builds. Evaluation still covers it; say in the commit that it was not built. Build the remaining packages one at a time, and free the space after each:
 
    ```sh
    nix build '<drv>^*' --no-link -L --max-jobs 1
@@ -244,8 +244,7 @@ nix flake check --all-systems --no-build
 
 To execute the checks, run `nix flake check -L` on a machine that matches the platform:
 
-- ARM Linux includes the `nixos-dracaena` host check.
-- ARM macOS currently has only the three lint checks.
+- ARM Linux includes the `nixos-dracaena` and `nixos-ficus` host checks.
 
 From another platform, select a check explicitly and supply a compatible remote builder. For example:
 
@@ -256,7 +255,7 @@ nix build .#checks.aarch64-linux.nixos-dracaena --no-link -L \
 
 - The remote-builder command requires SSH access for the Nix daemon. An interactive user SSH login alone does not give that access.
 - `nix flake check --all-systems -L` attempts all check builds. It therefore needs builders for every required platform.
-- `--all-systems` does not provide emulation. Darwin checks need a Darwin builder.
+- `--all-systems` does not provide emulation.
 
 ### Expected warning: `unknown flake output 'modules'`
 
@@ -268,7 +267,7 @@ Every recipient is a post-quantum age key (`age1pq1…`, hybrid ML-KEM-768 + X25
 
 ### Where the keys live
 
-- **Hosts:** each host has its own key at `/var/lib/sops-nix/key.txt` (a kept directory with an ephemeral root, so it is at the same path under the persistent filesystem), with the public key next to it as `key.txt.pub`. The README's *Setting up a machine* makes it before the first boot: `os-install` makes it on a tmpfs on the installing machine and copies it onto the new system; `os-bootstrap` makes it on the machine itself. Both grant it access to the host's secrets. If the key is still missing at activation, `modules/base/nixos/sops.nix` generates one (on a host with an ephemeral root only while `/var/lib/sops-nix` is mounted), which then needs `sops-update-key add` before the host can decrypt.
+- **Hosts:** each host has its own key at `/var/lib/sops-nix/key.txt` (a kept directory with an ephemeral root, so it is at the same path under the persistent filesystem), with the public key next to it as `key.txt.pub`. [setup.md](setup.md) makes it before the first boot: `os-install` makes it on a tmpfs on the installing machine and copies it onto the new system; `os-bootstrap` makes it on the machine itself. Both grant it access to the host's secrets. If the key is still missing at activation, `modules/base/nixos/sops.nix` generates one (on a host with an ephemeral root only while `/var/lib/sops-nix` is mounted), which then needs `sops-update-key add` before the host can decrypt.
 - **Admin key:** a Proton Pass custom item in vault `sops` with title `age-admin`. Its hidden field `key` holds the `AGE-SECRET-KEY-PQ-1…` line.
   - When you give `admin`, the helpers fetch the key once at the start with `pass-fetch` (`packages/pass-fetch.nix`), which asks for the sudo password. Approve the login link it prints, after checking that it starts with `https://account.proton.me/`.
   - Proton Pass is logged out before sops or the editor starts.
@@ -455,7 +454,7 @@ paseo schedule ls
 
 The daemon's settings are `services.paseo.settings` in the flake, and the desktop app's are in `modules/dev/paseo.nix`. What is changed in the apps is undone at the next start of the daemon, or the next switch or boot of cedrus. Schedules, projects and agent sessions are kept in `~/.paseo` and are not affected.
 
-A switch that changes the service restarts the daemon, which ends running agents. Paseo's version comes from nixpkgs; after an update, set the tag of the `paseo` input in `modules/dev/paseo.nix` to the same version and run `nix run .#write-flake`.
+A switch that changes the service restarts the daemon, which ends running agents. Paseo's version comes from nixpkgs. `os-update` moves the `paseo` input, which gives only the NixOS module; the two versions need not match.
 
 cedrus ran a daemon of its own before. If its data is still there, delete it:
 
@@ -488,7 +487,7 @@ firewall-port fluxcast close
 
 ## SSH host aliases
 
-The SSH module uses the `tailnet` keys directly as aliases: `cedrus` and `dracaena`. Each entry sets only the destination hostname. The aliases set no `User`, so supply the login user on the command line:
+The SSH module uses the `tailnet` keys directly as aliases, one per host in `globals/tailnet.nix`. Each entry sets only the destination hostname. The aliases set no `User`, so supply the login user on the command line:
 
 ```sh
 ssh bot@dracaena
@@ -818,7 +817,7 @@ Upstream dispatch instructions are unchanged:
 - `pstack:thermo-nuclear-review-subagent`
 - `pstack:thermo-nuclear-code-quality-review-subagent`
 
-Home Manager owns both Claude's shared skill links and the companion plugin, using the skill manager's `link` layout. The other targets keep their existing synchronization.
+Home Manager owns both Claude's shared skill links and the companion plugin.
 
 After applying, inspect the native inventory without a model request:
 
