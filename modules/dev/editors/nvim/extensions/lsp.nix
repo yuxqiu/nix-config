@@ -24,7 +24,8 @@
             _G.open_result_split("Code Lens Error", err.message or tostring(err))
             return
           end
-          if not result or vim.tbl_isempty(result) then
+          -- The result may be any JSON value, and null arrives as vim.NIL.
+          if not result or result == vim.NIL or (type(result) == "table" and vim.tbl_isempty(result)) then
             return
           end
           _G.open_result_split(nil, vim.inspect(result))

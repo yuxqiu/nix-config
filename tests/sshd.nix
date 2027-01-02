@@ -4,7 +4,7 @@
 # same key after a reboot.
 {
   pkgs,
-  nixosEphemeralRoot,
+  nixosPersistence,
   nixosBase,
   genericBase,
   nixosSshd,
@@ -21,12 +21,12 @@ pkgs.testers.runNixOSTest {
     { lib, ... }:
     {
       imports = [
-        nixosEphemeralRoot
+        nixosPersistence
         genericBase
         nixosBase
         nixosSshd
       ];
-      # As in tests/ephemeral-root.nix: a tmpfs root, a second disk as the
+      # As in tests/persistence.nix: a tmpfs root, a second disk as the
       # storage.
       virtualisation.emptyDiskImages = [ 1024 ];
       virtualisation.fileSystems."/" = lib.mkForce {

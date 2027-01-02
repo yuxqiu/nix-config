@@ -31,7 +31,7 @@ copy one, check what it reads from outside itself:
 | `config.identity`, `config.tailnet` | `globals/` | Replace them with your own values. |
 | `inputs.*` (captured from the outer function) | Flake inputs of this repo | Declared with `flake-file.inputs` in the module that uses them, flake-wide ones in `flake/flake-file.nix`; `flake.nix` is generated from them. |
 | Options without a default (for example, `programs.geminicommit.configFile`) | Your config | Set them. |
-| `persistence.directories`, `persistence.files` | `modules/base/ephemeral-root.nix` | These list the state the module keeps on hosts whose root is wiped at boot ([docs/ephemeral-root.md](docs/ephemeral-root.md)). Without that module they do nothing. Drop them if you copy the module elsewhere. |
+| `persistence.directories`, `persistence.files` | `modules/base/persistence.nix` | These list the state the module keeps on hosts whose root is wiped at boot ([docs/persistence.md](docs/persistence.md)). Only `nixos.persistence`, in the same file, acts on them. Drop them if you copy the module elsewhere. |
 
 ### Fork it for your own machines
 

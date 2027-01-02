@@ -242,6 +242,13 @@ pkgs.testers.runNixOSTest {
         recipients = fresh.succeed("yq '.sops.age | length' /root/flake/profiles/hosts/fresh/secrets/fresh.yaml").strip()
         assert recipients == "2", recipients
 
+    with subtest("local: a run interrupted after making the key: its empty .pub is written and the key granted"):
+        fresh.succeed("rm ${keyFile} && (umask 077; age-keygen -pq -o ${keyFile}) && truncate -s 0 ${keyFile}.pub")
+        out = bootstrap(True)
+        assert "Host key exists" in out and "Granted the key" in out, out
+        assert_own_key(fresh)
+        assert fresh.succeed("cat ${keyFile}.pub").strip() in fresh.succeed("cat /root/flake/.sops.yaml"), "key not granted"
+
     def ephemeral_root(storage, device, options=[]):
         host_facts(storage={"mountPoint": storage, "fileSystem": {"device": device, "options": options}})
 

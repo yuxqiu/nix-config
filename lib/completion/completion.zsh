@@ -1,5 +1,5 @@
 # zsh completion for a tool that answers `<tool> __complete WORD...`;
-# completion.nix adds the `#compdef <tool>` line above. WORD... are the words
+# default.nix adds the `#compdef <tool>` line above. WORD... are the words
 # after the tool's name, the last one being typed. The tool prints one
 # candidate per line as value TAB description, `@hosts` to add ssh hosts
 # ([user@]host), `@files` to add files and `@dirs` to add directories; this

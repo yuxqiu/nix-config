@@ -1,5 +1,5 @@
 {
   flake.modules.nixos.dracaena = {
-    networking.hostName = "snowflake";
+    networking.hostName = "dracaena";
   };
 }

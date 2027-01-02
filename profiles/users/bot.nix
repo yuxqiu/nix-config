@@ -1,9 +1,9 @@
 {
   # Login user for running coding agents over SSH. Key-only and no sudo.
-  flake.modules.nixos.snowflake =
+  flake.modules.nixos.bot =
     { config, pkgs, ... }:
     {
-      users.users.snowflake = {
+      users.users.bot = {
         isNormalUser = true;
         shell = pkgs.zsh;
         openssh.authorizedKeys.keys = [ config.identity.keys."general-ssh" ];

@@ -1,5 +1,5 @@
 # vm-run template storage (`vm-run.storage`), a guest module imported by the
-# guest base in ./vm-run.nix.
+# guest base in ./_guest.nix.
 #
 # A template with storage gets a host directory over virtiofs that keeps the
 # guest user's `persistence` paths (its Home Manager config's lists) across
@@ -15,7 +15,7 @@
 # new generation, Home Manager's modules/files.nix). Files Home Manager writes
 # as real files at activation (Codex's config.toml) are not in the layer and
 # land in the storage. The kept paths are bind-mounted from that view, as on
-# the host (ephemeral-root.nix).
+# the host (modules/base/persistence.nix).
 { inputs, guest }:
 {
   config,

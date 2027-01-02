@@ -38,6 +38,11 @@ let
     }
   '';
 
+  # nvim with no shada (`-i NONE`) and no swap file (`-n`): both would leave
+  # the decrypted text on disk. It is nixpkgs' plain nvim, without the owner's
+  # configuration.
+  editor = "nvim -n -i NONE";
+
   # Runs on the remote host: `run.sh <edit|reencrypt> <key> <file>`. The host
   # has sops from the sops NixOS module; nvim comes from nixpkgs for editing.
   remoteRun = writeText "sops-remote-run.sh" ''
@@ -50,7 +55,7 @@ let
     ${useKeyFile}
     use_key_file "$key_path"
     case "$mode" in
-      edit) nix shell nixpkgs#neovim -c env EDITOR=nvim sops "$file" ;;
+      edit) nix shell nixpkgs#neovim -c env EDITOR="${editor}" sops "$file" ;;
       reencrypt) sops rotate -i "$file" && sops updatekeys -y "$file" ;;
     esac
   '';
@@ -117,7 +122,12 @@ let
     rscp() { scp "''${ssh_opts[@]}" "$@"; }
 
     remote_cleanup=""
+    # A file being changed and its content before: put back on any exit,
+    # signals included, until the change is complete and the name emptied.
+    changing=""
+    original=""
     cleanup() {
+      if [ -n "$changing" ]; then printf "%s\n" "$original" > "$changing"; fi
       if [ -n "$remote_cleanup" ]; then eval "$remote_cleanup" || true; fi
       for sock in "$ssh_ctl_dir"/*; do
         [ -S "$sock" ] && ssh -o "ControlPath=$sock" -O exit _ 2>/dev/null || true
@@ -207,16 +217,18 @@ let
     }
 
     # remote_sops <edit|reencrypt> <host:key> <local file> <path rel. to .sops.yaml> <.sops.yaml>
+    # Each step stops it by itself: `set -e` does nothing in a function called
+    # in a condition.
     remote_sops() {
       local mode="$1" spec="$2" local_file="$3" rel="$4" sops_yaml="$5"
       local host="''${spec%%:*}" key="''${spec#*:}" rdir
-      rdir="$(rssh -n "$host" mktemp -d)"
+      rdir="$(rssh -n "$host" mktemp -d)" || return 1
       remote_cleanup="rssh -n $(printf "%q" "$host") rm -rf $(printf "%q" "$rdir")"
-      rssh -n "$host" mkdir -p "$(printf "%q" "$rdir/$(dirname "$rel")")"
-      rscp -q ${remoteRun} "$host:$rdir/run.sh"
-      rscp -q "$local_file" "$host:$rdir/$rel"
-      rscp -q "$sops_yaml" "$host:$rdir/.sops.yaml"
-      rssh -t "$host" "$(printf "%q " bash "$rdir/run.sh" "$mode" "$key" "$rel")"
+      rssh -n "$host" mkdir -p "$(printf "%q" "$rdir/$(dirname "$rel")")" || return 1
+      rscp -q ${remoteRun} "$host:$rdir/run.sh" || return 1
+      rscp -q "$local_file" "$host:$rdir/$rel" || return 1
+      rscp -q "$sops_yaml" "$host:$rdir/.sops.yaml" || return 1
+      rssh -t "$host" "$(printf "%q " bash "$rdir/run.sh" "$mode" "$key" "$rel")" || return 1
       rscp -q "$host:$rdir/$rel" "$local_file"
     }
   '';
@@ -263,7 +275,7 @@ let
           "$(realpath --relative-to="$sops_root" "$file")" "$sops_root/.sops.yaml"
       else
         use_identity "$key"
-        EDITOR=nvim sops "$file"
+        EDITOR="${editor}" sops "$file"
       fi
     '';
   });
@@ -349,6 +361,7 @@ let
       export F
 
       original="$(cat "$sops_yaml")"
+      changing="$sops_yaml"
       case "$mode" in
         add)
           if grep -Fxq "$V" <<<"$recipients"; then
@@ -401,9 +414,9 @@ let
         use_identity "$decrypt_key"
         (cd "$sops_root" && sops rotate -i "$file_rel" && sops updatekeys -y "$file_rel")
       fi; then
-        printf "%s\n" "$original" > "$sops_yaml"
         die "Re-encrypting $file_rel failed; .sops.yaml restored"
       fi
+      changing=""
       echo "$mode: done; review and commit .sops.yaml and $file_rel" >&2
     '';
   });

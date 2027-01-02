@@ -41,7 +41,7 @@
           local dirs = {}
           local seen = {}
           for line in _project_lines() do
-            if line ~= "" and not seen[line] then
+            if vim.fn.isdirectory(line) == 1 and not seen[line] then
               seen[line] = true
               dirs[#dirs + 1] = line
             end
@@ -52,9 +52,12 @@
             sorter = conf.generic_sorter({}),
             attach_mappings = function(bufnr, map)
               actions.select_default:replace(function()
-                local dir = action_state.get_selected_entry()[1]
+                local entry = action_state.get_selected_entry()
+                if not entry then return end
+                local dir = entry[1]
                 actions.close(bufnr)
                 vim.fn.chdir(dir)
+                require('lz.n').trigger_load('neo-tree.nvim')
                 require("neo-tree.command").execute({ source_name = "filesystem", action = "focus", dir = dir })
                 require("telescope.builtin").find_files({ cwd = dir })
               end)

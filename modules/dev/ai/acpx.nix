@@ -21,8 +21,7 @@
       # acpx otherwise downloads with npx at each start. nixpkgs' adapters run
       # its claude-code and codex, the ones installed here. Antigravity has its
       # own server in agy; acpx looks for Google's separate download instead.
-      # OpenCode and Devin need no entry: acpx starts the installed
-      # `opencode acp` and `devin acp`.
+      # OpenCode needs no entry: acpx starts the installed `opencode acp`.
       home.file.".acpx/config.json".text = builtins.toJSON {
         agents = {
           antigravity.argv = [

@@ -101,7 +101,8 @@ callPackage ../../lib/completion { } (writeShellApplication {
       fi
       # `sudo` comes from PATH: the running system's.
       if sudo test -e "$key"; then
-        sudo test -e "$key.pub" || write_key_pub "$key" sudo
+        # Written when empty too, e.g. left by an interrupted write.
+        sudo test -s "$key.pub" || write_key_pub "$key" sudo
         echo "1. Host key exists: $key"
       else
         make_key "$key" sudo

@@ -1,4 +1,4 @@
-# `git wip push|pull [HOST]` (git-wip.sh), with zsh and bash completion for
+# `git wip push|pull [HOST:DIR]` (git-wip.sh), with zsh and bash completion for
 # `git wip`. `git` and `ssh` are deliberately taken from PATH, not
 # runtimeInputs: run as a git subcommand, it uses the git that invoked it,
 # and its own `ssh HOST` uses the same ssh as that git's pushes.

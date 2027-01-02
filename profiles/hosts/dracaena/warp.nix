@@ -10,7 +10,11 @@
     {
       # The device registration made by warp-setup below.
       persistence.directories = [ "/var/lib/cloudflare-warp" ];
-      services.cloudflare-warp.enable = true;
+      services.cloudflare-warp = {
+        enable = true;
+        # WARP only connects out; the module opens its UDP port by default.
+        openFirewall = false;
+      };
 
       # warp-svc only starts the daemon; registration + proxy mode are
       # `warp-cli` calls against it, not declarative options this module

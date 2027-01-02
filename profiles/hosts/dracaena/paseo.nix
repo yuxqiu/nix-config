@@ -7,14 +7,14 @@
     in
     {
       services.paseo = {
-        user = "snowflake";
+        user = "bot";
         hostnames = [ config.tailnet.dracaena ];
         environment.PASEO_WEB_UI_ENABLED = "true";
       };
 
       # On Paseo's own port: Xray listens on 443. Risk accepted: every device
       # the tailnet ACL lets reach this port controls agents, and so a shell,
-      # as snowflake, and so does every process on this host. Xray's clients do
+      # as bot, and so does every process on this host. Xray's clients do
       # not, although Xray connects where they ask: its `freedom` outbound
       # refuses private addresses unless the `xray.json` secret allows them.
       services.tailscale.serve = {

@@ -1,6 +1,6 @@
 {
   flake.modules.homeManager.dms =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
     {
       programs.dank-material-shell.plugins.screenCaptureToolbar = {
         enable = true;
@@ -17,6 +17,9 @@
         grim
         satty
         wl-clipboard
+        # Mutes the microphone and finds the audio sources. Only this program:
+        # the whole package also brings PulseAudio's daemon and user units.
+        (linkFarm "pactl" { "bin/pactl" = lib.getExe' pulseaudio "pactl"; })
       ];
 
       wayland.windowManager.niri.settings.binds."Mod+Shift+S" = {

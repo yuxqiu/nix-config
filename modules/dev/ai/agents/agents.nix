@@ -19,9 +19,7 @@
     antigravity
     claude
     codex
-    devin
     feynman
-    freebuff
     opencode
   ];
 }

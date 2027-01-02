@@ -32,9 +32,13 @@
         "device-mac-randomization"."wifi.scan-rand-mac-address" = true;
       };
 
+      # 0, not false: a connection profile accepts either, but these defaults
+      # are read as integers only, and anything else counts as unset, which
+      # sends the hostname (NetworkManager 1.58.1, nm-device.c
+      # `_prop_get_ipvx_dhcp_send_hostname`, `_nm_utils_ascii_str_to_int64`).
       connectionConfig = {
-        "ipv4.dhcp-send-hostname" = false;
-        "ipv6.dhcp-send-hostname" = false;
+        "ipv4.dhcp-send-hostname" = 0;
+        "ipv6.dhcp-send-hostname" = 0;
       };
     };
 

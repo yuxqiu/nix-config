@@ -29,7 +29,7 @@
       # NixOS mounts /nix in the initrd on its own (pathsNeededForBoot,
       # nixos/lib/utils.nix).
       fileSystems."/nix" = btrfsSubvolume "@nix";
-      # nixos.ephemeral-root mounts the storage in the initrd.
+      # nixos.persistence mounts the storage in the initrd.
       fileSystems."/persist" = btrfsSubvolume "@persist";
 
       # The ESP, shared with Windows (boot.nix).

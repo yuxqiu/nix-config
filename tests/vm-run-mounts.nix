@@ -97,14 +97,14 @@ pkgs.testers.runNixOSTest {
         in_namespace(
             "${vmRunBind} ro ${source} ${target}; "
             "umount --lazy ${target}; "
-            "! mountpoint -q ${target}; "
+            "if mountpoint -q ${target}; then exit 1; fi; "
             "[[ -z $(ls -A ${target}) ]]"
         )
 
     with subtest("mount(8) on the old API cannot make submounts read-only: refused, nothing published"):
         out = in_namespace(
             "if LIBMOUNT_FORCE_MOUNT2=always ${vmRunBind} ro ${source} ${target} 2>&1; then exit 1; fi; "
-            "! mountpoint -q ${target}; "
+            "if mountpoint -q ${target}; then exit 1; fi; "
             "! compgen -G '${run}/bind.*'"
         )
         assert "could not make every mapped filesystem read-only" in out, out

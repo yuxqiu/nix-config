@@ -22,10 +22,25 @@ first boot. An admin key kept in Proton Pass grants access.
     For a new key, add it to `identity.keys` there first.
   - **Password:** on a host with an ephemeral root, the login password comes from
     sops (step 3).
+- To give an account a Home Manager config, set
+  `homeManager.users.<account>` (`stateVersion` and `modules`) in the host's
+  `default.nix`. The host's files add to one module, `homeManager.<host>`.
+  When a host gets a second such account:
+  - Name the module after both, one per account:
+    `flake.modules.homeManager."<account>@<host>"`. With a shared
+    `homeManager.<host>`, both accounts would get everything in it, a git
+    identity and signing key included.
+  - Keep a file that covers the system and an account (such as dracaena's
+    `paseo.nix`) in the host's directory. Move what belongs to one account only
+    to `profiles/hosts/<host>/users/<account>/`, with the account's module list
+    in its `default.nix`.
+  - Put what a person wants on every machine in `profiles/users/<account>.nix`,
+    as `flake.modules.homeManager.<account>`.
 - Add the host to `globals/tailnet.nix` as
   `<host> = "<hostName>.<tailnet>.ts.net";`. SSH aliases (`ssh <host>`) and
-  services that address each other use it. The MagicDNS name follows
-  `networking.hostName`, not the flake output name.
+  services that address each other use it. The MagicDNS name
+  follows `networking.hostName`, not the flake output name, unless the node was
+  given another one (`tailscale set --hostname`, or the admin console).
 
 ## 2. Create its secrets file
 
@@ -40,8 +55,8 @@ first boot. An admin key kept in Proton Pass grants access.
 
 An ephemeral root is optional. With it, `/` is a tmpfs, and only the paths that
 modules list in `persistence` survive a reboot
-([ephemeral-root.md](ephemeral-root.md)). A host that uses it includes
-`nixos.ephemeral-root` and sets what [Opting in](ephemeral-root.md#opting-in)
+([persistence.md](persistence.md)). A host that uses it includes
+`nixos.persistence` and sets what [Opting in](persistence.md#opting-in)
 lists:
 
 - A `disks.nix` that mounts the persistent filesystem, and a `persistence.nix`
@@ -61,7 +76,7 @@ with the NixOS graphical installer.
 
 The host needs a `disks.nix` that describes the whole disk. nixos-anywhere
 wipes the disk and formats it from that file. With an ephemeral root, use the
-[recommended layout](ephemeral-root.md#recommended-disk-layout): btrfs
+[recommended layout](persistence.md#recommended-disk-layout): btrfs
 subvolumes `@nix` at `/nix` and `@persist` at `/persist`, with `@persist` as
 the persistent filesystem.
 

@@ -44,16 +44,18 @@ let
   # names a file, the copy then reports it as tar does for a file written
   # while being read (a warning and exit status 1).
   fakeSsh = pkgs.writeShellScriptBin "ssh" ''
-    # `ssh -G user@host`: the resolved config; only the host name matters.
+    # `ssh -G user@host`: the resolved config, with a known_hosts file that is
+    # not ssh's default, as the owner's.
     if [ "$1" = -G ]; then
       echo "hostname ''${2#*@}"
+      echo "userknownhostsfile /root/.local/state/ssh/known_hosts"
       exit
     fi
     shift
     printf '%s\n' "$*" >> /tmp/ssh-log
     case "$*" in
       *reboot*) ;;
-      "tar -C / "*)
+      "tar -C "*" -cpf "*)
         sh -c "$*" || exit
         if [ -e /tmp/changed-while-read ]; then
           echo "tar: $(cat /tmp/changed-while-read): file changed as we read it" >&2
@@ -276,6 +278,8 @@ pkgs.testers.runNixOSTest {
             ("remove admin admin secrets/other.yaml", "last key"),
             ("add admin /root/stranger.txt secrets/host.yaml", "already named &host"),
             ("add /root/stranger.txt /root/stranger.txt secrets/other.yaml", "restored"),
+            # A remote key that cannot read the file.
+            (f"add {hostkey} {hostkey} secrets/other.yaml", "restored"),
             ("replace admin /root/stranger.txt secrets/none.yaml", "No .sops.yaml rule matches"),
             ("replace admin /root/stranger.txt secrets/other.yaml", "no key named &other"),
             (f"replace admin {hostkey} secrets/host.yaml", "already in the rule"),
@@ -285,6 +289,21 @@ pkgs.testers.runNixOSTest {
             assert why in out, f"{cmd}: {out}"
             assert sops_yaml() == before, f".sops.yaml changed by: {cmd}"
         no_key_left()
+
+    with subtest("Ctrl-C while re-encrypting restores .sops.yaml"):
+        before = sops_yaml()
+        file_before = admin.succeed("sha256sum /root/repo/secrets/host.yaml")
+        # sops waits for someone to write the decrypt key into the pipe.
+        admin.succeed("mkfifo /root/pipe.txt")
+        admin.succeed(
+            "cd /root/repo; (setsid env --default-signal=INT sh -c 'echo $$ > /tmp/pid; "
+            f"exec sops-update-key remove /root/pipe.txt {hostkey} secrets/host.yaml' || true; touch /tmp/ended) >/dev/null 2>&1 </dev/null &"
+        )
+        admin.wait_until_fails("grep -q '&host' /root/repo/.sops.yaml", timeout=60)
+        admin.succeed("kill -INT -- -$(cat /tmp/pid)")
+        admin.wait_for_file("/tmp/ended", timeout=60)
+        assert sops_yaml() == before, sops_yaml()
+        assert admin.succeed("sha256sum /root/repo/secrets/host.yaml") == file_before
 
     with subtest("remote decrypt key: remove the admin key using the host's key"):
         admin.succeed(f"cd /root/repo && sops-update-key remove {hostkey} admin secrets/host.yaml")
@@ -369,7 +388,7 @@ pkgs.testers.runNixOSTest {
         no_key_left()
 
     with subtest("os-install: the host key is made here, granted, and injected"):
-        admin.succeed("echo '1.0.0.9 ${sshKeys.snakeOilEd25519PublicKey}' > /root/.ssh/known_hosts")
+        admin.succeed("mkdir -p /root/.local/state/ssh && echo '1.0.0.9 ${sshKeys.snakeOilEd25519PublicKey}' > /root/.local/state/ssh/known_hosts")
         out = admin.succeed(os_install("--build-on remote"))
         args = admin.succeed("cat /tmp/nixos-anywhere-args").split()
         assert args[:3] == [
@@ -388,7 +407,7 @@ pkgs.testers.runNixOSTest {
         # The local copy is gone; the install output says what to commit.
         admin.succeed("test -z \"$(ls /dev/shm | grep os-install)\"")
         assert "Commit .sops.yaml" in out, out
-        admin.fail("grep -q 1.0.0.9 /root/.ssh/known_hosts")
+        admin.fail("grep -q 1.0.0.9 /root/.local/state/ssh/known_hosts")
         no_key_left()
 
     with subtest("os-install: a reinstall keeps the hardware config, evaluates the host first and replaces its key"):
@@ -420,7 +439,7 @@ pkgs.testers.runNixOSTest {
         admin.succeed("mkdir -p /var/lib/kept-state && echo data > /var/lib/kept-state/file && chown -R nobody:nogroup /var/lib/kept-state && chmod 640 /var/lib/kept-state/file")
         admin.succeed("echo kept > /etc/kept-file && (test -e /etc/ssh/ssh_host_ed25519_key || echo hostkey > /etc/ssh/ssh_host_ed25519_key)")
         admin.succeed(f"install -D -m 600 {granted} /var/lib/newhost-sops/key.txt")
-        admin.succeed("echo '1.0.0.9 ${sshKeys.snakeOilEd25519PublicKey}' > /root/.ssh/known_hosts && rm -f /tmp/nixos-anywhere-args /tmp/ssh-log")
+        admin.succeed("echo '1.0.0.9 ${sshKeys.snakeOilEd25519PublicKey}' > /root/.local/state/ssh/known_hosts && rm -f /tmp/nixos-anywhere-args /tmp/ssh-log")
 
     with subtest("os-install --keep-state: kept state and the existing key move to the new system"):
         keep_state()
@@ -436,9 +455,19 @@ pkgs.testers.runNixOSTest {
         admin.succeed("cd /root/flake && SOPS_AGE_KEY_FILE=/mnt/persist/var/lib/newhost-sops/key.txt sops -d profiles/hosts/newhost/secrets/newhost.yaml | grep -q hello")
         admin.succeed("grep -qx 'systemctl reboot' /tmp/ssh-log")
         # The host key was kept, so its known_hosts entry stays.
-        admin.succeed("grep -q 1.0.0.9 /root/.ssh/known_hosts")
+        admin.succeed("grep -q 1.0.0.9 /root/.local/state/ssh/known_hosts")
         assert ".sops.yaml is unchanged" in out, out
         admin.succeed("test -z \"$(ls /dev/shm | grep os-install)\"")
+
+    with subtest("os-install --keep-state: a host key that is a link into the storage is copied as a file"):
+        keep_state()
+        admin.succeed("mkdir -p /persist && mount -t tmpfs none /persist")
+        admin.succeed("cp -a --parents /var/lib/kept-state /etc/kept-file /var/lib/newhost-sops /persist")
+        admin.succeed("mv /etc/ssh/ssh_host_ed25519_key /root/host-key && install -D -m 600 /root/host-key /persist/etc/ssh/ssh_host_ed25519_key")
+        admin.succeed("ln -s /persist/etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key")
+        admin.succeed(os_install("--keep-state"))
+        admin.succeed("test ! -L /mnt/persist/etc/ssh/ssh_host_ed25519_key && cmp /root/host-key /mnt/persist/etc/ssh/ssh_host_ed25519_key")
+        admin.succeed("umount /persist && mv -f /root/host-key /etc/ssh/ssh_host_ed25519_key")
 
     with subtest("os-install --keep-state: a log written while it is copied is kept as read"):
         keep_state()

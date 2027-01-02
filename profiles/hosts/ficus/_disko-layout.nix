@@ -98,7 +98,7 @@ in
       };
     };
   };
-  # / is a tmpfs, as at boot (where nixos.ephemeral-root defines it, with
+  # / is a tmpfs, as at boot (where nixos.persistence defines it, with
   # mkForce over this entry). Listed so that disko mounts it at the install
   # root before the card: what the install writes outside the card goes
   # into that tmpfs, and disko-install's closing `umount -R` takes it down

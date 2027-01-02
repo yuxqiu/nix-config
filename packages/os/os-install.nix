@@ -125,7 +125,8 @@ callPackage ../../lib/completion { } (writeShellApplication {
           *) die "grepcidr could not check $1 (exit $status)" ;;
         esac
       }
-      ssh_host="$(ssh -G "$target" | awk '$1 == "hostname" { print $2; exit }')"
+      # awk reads to the end: leaving early could stop ssh with SIGPIPE.
+      ssh_host="$(ssh -G "$target" | awk '$1 == "hostname" { print $2 }')"
       [ -n "$ssh_host" ] || die "could not resolve $target with ssh -G"
       mapfile -t addresses < <(getent ahosts "$ssh_host" | awk '{ print $1 }' | sort -u)
       [ "''${#addresses[@]}" -gt 0 ] || die "$target goes to $ssh_host, which does not resolve"
@@ -170,16 +171,22 @@ callPackage ../../lib/completion { } (writeShellApplication {
         mapfile -t kept < <(jq -r '.keptPaths[]' <<<"$facts")
         [ "''${#kept[@]}" -gt 0 ] || die "$host keeps no paths"
 
-        quoted="$(printf '%q ' "''${kept[@]}")"
-        missing="$(ssh "$target" "for p in $quoted; do [ -e \"\$p\" ] || [ -L \"\$p\" ] || echo \"\$p\"; done")" ||
+        # Read from the storage itself when the machine already has it: a kept
+        # path can be a link into it (SSH host keys, modules/services/sshd.nix),
+        # and the archive would hold the link instead of the file.
+        quoted_storage="$(printf '%q' "$storage")"
+        source="$(ssh "$target" "if mountpoint -q $quoted_storage; then echo $quoted_storage; else echo /; fi")" ||
           die "could not reach $target"
-        [ -z "$missing" ] || die "kept paths missing on $target (create them there or drop them from the config):
+        quoted="$(printf '%q ' "''${kept[@]}")"
+        missing="$(ssh "$target" "cd $(printf '%q' "$source") && for p in $quoted; do [ -e \".\$p\" ] || [ -L \".\$p\" ] || echo \"\$p\"; done")" ||
+          die "could not reach $target"
+        [ -z "$missing" ] || die "kept paths missing on $target in $source (create them there or drop them from the config):
       $missing"
-        # The key's directory is kept, so it is at keyFile on the running
-        # machine.
-        ssh "$target" "test -s $(printf '%q' "$key_file")" || die "no age key on $target at $key_file"
+        # The key's directory is kept.
+        ssh "$target" "test -s $(printf '%q' "$source$key_file")" || die "no age key on $target at $source$key_file"
 
-        # Member names are relative to /, and unpack relative to the storage.
+        # Member names are relative to $source, and unpack relative to the
+        # new storage.
         members=()
         for p in "''${kept[@]}"; do members+=("''${p#/}"); done
         # The machine keeps running while this is read. GNU tar exits 1 when a
@@ -187,10 +194,10 @@ callPackage ../../lib/completion { } (writeShellApplication {
         # damaged journal file), not for keys or service state, so anything
         # else that changed stops here. 2 or more is a fatal tar error.
         status=0
-        ssh "$target" "tar -C / --numeric-owner --xattrs --acls -cpf - -- $(printf '%q ' "''${members[@]}")" > "$work/state.tar" 2> "$work/tar.err" ||
+        ssh "$target" "tar -C $(printf '%q' "$source") --numeric-owner --xattrs --acls -cpf - -- $(printf '%q ' "''${members[@]}")" > "$work/state.tar" 2> "$work/tar.err" ||
           status=$?
         changed="$(sed -n 's/^tar: \(.*\): file changed as we read it$/\1/p' "$work/tar.err")"
-        if [ "$status" -eq 1 ] && [ -n "$changed" ] && ! grep -v '^var/log/' <<<"$changed" | grep -q . && [ "$(grep -vc 'file changed as we read it' "$work/tar.err")" -eq 0 ]; then
+        if [ "$status" -eq 1 ] && [ -n "$changed" ] && ! grep -qv '^var/log/' <<<"$changed" && [ "$(grep -vc 'file changed as we read it' "$work/tar.err")" -eq 0 ]; then
           echo "Logs changed while being copied (kept as read): $(tr '\n' ' ' <<<"$changed")"
         elif [ "$status" -ne 0 ]; then
           cat "$work/tar.err" >&2
@@ -239,8 +246,9 @@ callPackage ../../lib/completion { } (writeShellApplication {
       # The installed system has a new SSH host key, unless the old ones were
       # kept.
       address="''${target#*@}"
-      if [ -f ~/.ssh/known_hosts ] && ! { [ -n "$keep_state" ] && printf '%s\n' "''${kept[@]}" | grep -q '^/etc/ssh/ssh_host_'; }; then
-        ssh-keygen -R "$address" >/dev/null
+      known_hosts="$(known_hosts_file "$address")"
+      if [ -f "$known_hosts" ] && ! { [ -n "$keep_state" ] && printf '%s\n' "''${kept[@]}" | grep -q '^/etc/ssh/ssh_host_'; }; then
+        ssh-keygen -f "$known_hosts" -R "$address" >/dev/null
       fi
 
       echo

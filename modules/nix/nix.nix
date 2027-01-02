@@ -20,7 +20,6 @@
           # root, so only root is trusted; forced so no module adds a user.
           trusted-users = lib.mkForce [ "root" ];
           auto-optimise-store = true;
-          accept-flake-config = true;
           # Keep build inputs of live outputs, so garbage collection does not
           # throw away what a rebuild of a kept system or dev shell needs.
           keep-derivations = true;

@@ -23,9 +23,10 @@
               vim.system(cmd, { cwd = r.args.cwd, env = r.args.environment, text = true }, function(result)
                 vim.schedule(function()
                   if result.code == 0 then
-                    _G.open_result_split(title, result.stdout or "")
+                    _G.open_result_split(title, result.stdout)
                   else
-                    _G.open_result_split(title .. " Error", result.stderr or result.stdout or "Command failed")
+                    -- cargo's errors are on stderr, a failed test's on stdout.
+                    _G.open_result_split(title .. " Error", result.stderr .. result.stdout)
                   end
                 end)
               end)

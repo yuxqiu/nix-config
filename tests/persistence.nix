@@ -1,10 +1,10 @@
-# VM test for the ephemeral-root module: / is a fresh tmpfs on every boot, paths
+# VM test for nixos.persistence: / is a fresh tmpfs on every boot, paths
 # listed in `persistence` survive a reboot and nothing else does, and the login
 # password comes from a sops secret decrypted before users are created, with
 # the key read through its kept directory's bind mount.
 {
   pkgs,
-  nixosEphemeralRoot,
+  nixosPersistence,
   nixosBase,
   genericBase,
 }:
@@ -23,14 +23,14 @@ let
   goneGeneration = "/nix/store/00000000000000000000000000000000-home-manager-files";
 in
 pkgs.testers.runNixOSTest {
-  name = "ephemeral-root";
+  name = "persistence";
   globalTimeout = 600;
 
   nodes.machine =
     { config, lib, ... }:
     {
       imports = [
-        nixosEphemeralRoot
+        nixosPersistence
         genericBase
         # Home Manager and its file settings (force, overwriteBackup), and
         # the sops module.
@@ -103,6 +103,11 @@ pkgs.testers.runNixOSTest {
         files = [ "later-file" ];
         directories = [ "new-parent/later-dir" ];
       };
+      # Kept paths whose parent alice replaces by a link, live and on the storage.
+      specialisation.linked.configuration.home-manager.users.alice.persistence.directories = [
+        "live-link/taken"
+        "stored-link/planted"
+      ];
 
       # Keeps the stand-in older generation in the VM's store.
       environment.etc."old-home-manager-files".source = oldGeneration;
@@ -175,6 +180,19 @@ pkgs.testers.runNixOSTest {
           machine.succeed("stat -c '%U %a' ${storage}/home/alice/new-parent | grep -x 'alice 755'")
           machine.succeed("stat -c '%U %a' /home/alice/new-parent | grep -x 'alice 755'")
           machine.succeed("su alice -c 'echo after > ~/new-parent/later-dir/y'")
+
+      with subtest("capture does not follow a user's links with root's rights"):
+          machine.succeed("install -d -m 755 /root-owned && install -d -m 700 /root-owned/taken && echo secret > /root-owned/taken/x")
+          machine.succeed("su alice -c 'ln -s /root-owned ~/live-link'")
+          machine.succeed("su alice -c 'mkdir -p ~/stored-link/planted && echo planted > ~/stored-link/planted/x'")
+          machine.succeed("su alice -c 'ln -s /root-owned ${storage}/home/alice/stored-link'")
+          # Fails, since alice cannot write there: the switch says so.
+          out = machine.execute("/run/booted-system/specialisation/linked/activate 2>&1")[1]
+          assert "Permission denied" in out, out
+          machine.succeed("grep -x secret /root-owned/taken/x")
+          machine.fail("ls -d /root-owned/planted*")
+          machine.fail("grep -r secret ${storage}/home/alice")
+          machine.succeed("su alice -c 'rm -r ~/live-link ~/stored-link ${storage}/home/alice/*-link'")
 
       with subtest("leave state in kept and dropped places"):
           machine.succeed("echo kept > /var/lib/kept/marker")

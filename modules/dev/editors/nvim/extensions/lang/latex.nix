@@ -60,7 +60,7 @@
                 vim.api.nvim_create_autocmd("BufWritePost", {
                   buffer = 0,
                   callback = function()
-                    debounce("vimtex_compile", 500, function()
+                    debounce("vimtex_compile:" .. vim.api.nvim_eval("b:vimtex.tex"), 500, function()
                       vim.cmd("VimtexStop")
                       vim.cmd("VimtexCompileSS")
                     end)

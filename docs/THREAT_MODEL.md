@@ -270,7 +270,7 @@ other templates keep nothing.
 
 The account and the machine isolate agent-run commands.
 
-- Agents run as `snowflake`: key-only login, no sudo, and no stored Git hosting
+- Agents run as `bot`: key-only login, no sudo, and no stored Git hosting
   credentials. SSH keys the owner loads are only in the ssh-agent's memory (see
   *SSH keys for agents*).
 - Work leaves the server when the desktop fetches it over the tailnet, or when an
@@ -308,7 +308,7 @@ The account and the machine isolate agent-run commands.
 
 ### SSH keys for agents
 
-The owner loads SSH keys from Proton Pass into `snowflake`'s ssh-agent with
+The owner loads SSH keys from Proton Pass into `bot`'s ssh-agent with
 `pass-ssh` (`modules/cli/pass-ssh.nix`). It logs in to Proton Pass on the
 server for the minutes this takes, through `pass-fetch`
 (`packages/pass-fetch.nix`), which `sops-update` and `sops-update-key` also use

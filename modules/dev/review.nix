@@ -14,7 +14,16 @@
       ];
 
       home.packages = [
-        pkgs.hunk
+        # Updates come from nixpkgs, so the startup check against npm only costs
+        # a request.
+        (pkgs.symlinkJoin {
+          inherit (pkgs.hunk) pname version meta;
+          paths = [ pkgs.hunk ];
+          nativeBuildInputs = [ pkgs.makeWrapper ];
+          postBuild = ''
+            wrapProgram $out/bin/hunk --set HUNK_DISABLE_UPDATE_NOTICE 1
+          '';
+        })
         inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.tongs
       ];
 

@@ -24,7 +24,8 @@
         # security
         config.flake.modules.nixos.hardening
         config.flake.modules.nixos.coredump
-        config.flake.modules.nixos.ephemeral-root
+        # Wipes / at every boot; only the paths listed in `persistence` are kept.
+        config.flake.modules.nixos.persistence
 
         # cli
         config.flake.modules.nixos.pass-ssh
@@ -37,26 +38,27 @@
         config.flake.modules.nixos.paseo
 
         # user
-        config.flake.modules.nixos.snowflake
+        config.flake.modules.nixos.bot
         config.flake.modules.nixos.dracaena
       ];
-      homeManager.username = "snowflake";
-      homeManager.stateVersion = "27.05";
-      homeManager.modules = [
-        # base
-        config.flake.modules.homeManager.base
+      homeManager.users.bot = {
+        stateVersion = "27.05";
+        modules = [
+          # base
+          config.flake.modules.homeManager.base
 
-        # cli
-        config.flake.modules.homeManager.git
-        config.flake.modules.homeManager.openssh-agent
+          # cli
+          config.flake.modules.homeManager.git
+          config.flake.modules.homeManager.openssh-agent
 
-        # dev (ai)
-        config.flake.modules.homeManager.agents
-        config.flake.modules.homeManager.rex
+          # dev (ai)
+          config.flake.modules.homeManager.agents
+          config.flake.modules.homeManager.rex
 
-        # user
-        config.flake.modules.homeManager.dracaena
-      ];
+          # user
+          config.flake.modules.homeManager.dracaena
+        ];
+      };
     };
   };
 }

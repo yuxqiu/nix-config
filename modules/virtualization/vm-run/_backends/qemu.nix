@@ -40,7 +40,7 @@ in
     qemu.package = config.microvm.vmHostPackages.qemu_kvm;
 
     # QEMU translates guest traffic to sockets in the filtered namespace
-    # (_launcher.nix). DNS goes through pasta's explicit forwarder.
+    # (_namespaces.nix). DNS goes through pasta's explicit forwarder.
     interfaces = lib.mkIf config.vm-run.internet [
       {
         type = "user";

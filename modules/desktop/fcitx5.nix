@@ -49,7 +49,6 @@
             };
             addons = {
               classicui.globalSection.Theme = "mellow-graphite-dark";
-              pinyin.globalSection.EmojiEnabled = "True";
 
               keyboard = {
                 globalSection = {

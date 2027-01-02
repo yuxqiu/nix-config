@@ -19,7 +19,7 @@
       };
       checks.desktop-convert = import ../tests/desktop-convert.nix {
         inherit pkgs;
-        nixosEphemeralRoot = config.flake.modules.nixos.ephemeral-root;
+        nixosPersistence = config.flake.modules.nixos.persistence;
         nixosBase = config.flake.modules.nixos.base;
         genericBase = config.flake.modules.generic.base;
       };
@@ -39,7 +39,7 @@
       };
       checks.sshd = import ../tests/sshd.nix {
         inherit pkgs;
-        nixosEphemeralRoot = config.flake.modules.nixos.ephemeral-root;
+        nixosPersistence = config.flake.modules.nixos.persistence;
         nixosBase = config.flake.modules.nixos.base;
         genericBase = config.flake.modules.generic.base;
         nixosSshd = config.flake.modules.nixos.sshd;
@@ -51,9 +51,9 @@
         inherit (inputs.home-manager.nixosModules) home-manager;
         sshure = inputs.sshure.packages.${pkgs.stdenv.hostPlatform.system}.default;
       };
-      checks.ephemeral-root = import ../tests/ephemeral-root.nix {
+      checks.persistence = import ../tests/persistence.nix {
         inherit pkgs;
-        nixosEphemeralRoot = config.flake.modules.nixos.ephemeral-root;
+        nixosPersistence = config.flake.modules.nixos.persistence;
         nixosBase = config.flake.modules.nixos.base;
         genericBase = config.flake.modules.generic.base;
       };
@@ -71,16 +71,12 @@
       # No VM.
       checks.nix-bwrapper-permissions = pkgs.callPackage ../tests/nix-bwrapper-permissions.nix { };
       checks.nix-bwrapper-forward-files = pkgs.callPackage ../tests/nix-bwrapper-forward-files.nix { };
-      # vm-run/_namespaces.nix is a package file, not a module; `guest` holds
-      # the values its helpers read.
+      # vm-run/_namespaces.nix is a package file, not a module; its helpers read
+      # the values of `guest`.
       checks.vm-run-mounts = import ../tests/vm-run-mounts.nix {
         inherit pkgs;
         vmRunNamespaces = pkgs.callPackage ../modules/virtualization/vm-run/_namespaces.nix {
-          guest = {
-            dns = "169.254.1.1";
-            uid = 1000;
-            gid = 100;
-          };
+          inherit (import ../modules/virtualization/vm-run/_guest.nix { inherit inputs pkgs; }) guest;
         };
       };
     };

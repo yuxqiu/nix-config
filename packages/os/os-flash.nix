@@ -30,6 +30,7 @@
   git,
   gnugrep,
   jq,
+  openssh,
   sops-tools,
   stdenv,
   util-linux,
@@ -44,6 +45,7 @@ callPackage ../../lib/completion { } (writeShellApplication {
     git
     gnugrep
     jq
+    openssh
     sops-tools
     util-linux
     yq-go
@@ -176,6 +178,6 @@ callPackage ../../lib/completion { } (writeShellApplication {
       echo
       echo "Flashed $host onto $device; its age key is on the disk and can read $secrets."
       echo "Commit .sops.yaml and $secrets, then boot the disk in its machine."
-      echo "The host has new SSH host keys: if ssh knew it before, remove the old one with ssh-keygen -R <name>."
+      echo "The host has new SSH host keys: if ssh knew it before, remove the old one with ssh-keygen -f $(known_hosts_file "$host") -R <name>."
     '';
 })

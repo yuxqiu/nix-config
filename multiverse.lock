@@ -1,6 +1,12 @@
 {
   "version": 1,
   "pins": {
+    "agent-browser": {
+      "rev": "c4761e97a7a1219b83355ea42658cecc5f6d9b40",
+      "label": "2026-12-28-c4761e97a7a1",
+      "version": "0.41.1",
+      "date": "2026-12-28"
+    },
     "disktree": {
       "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
       "label": "2026-12-09-a349d4b3ce42",

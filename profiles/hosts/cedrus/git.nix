@@ -5,7 +5,8 @@
     {
       programs.git = {
         settings.user = {
-          inherit (config.identity) name email;
+          name = "yuxqiu";
+          email = "yuxqiu@proton.me";
         };
         signing.key = config.identity.keys."github-sign";
       };

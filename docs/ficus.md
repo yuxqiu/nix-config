@@ -74,7 +74,7 @@ The microSD card, laid out by `_disko-layout.nix`:
 - The partition table is GPT with a hybrid MBR, which lists partition 1 as
   active FAT32. Pi 4 boot EEPROMs older than September 2020 read only an MBR;
   later ones read GPT too, so the card boots on either.
-- `/` is a tmpfs (`nixos.ephemeral-root`).
+- `/` is a tmpfs (`nixos.persistence`).
 - Kept state: the SSH host keys, the age key, `machine-id`, the UID map, the
   systemd state (it includes timesyncd's saved clock; the Pi has no
   real-time clock), `/var/log`, and the Tailscale identity.

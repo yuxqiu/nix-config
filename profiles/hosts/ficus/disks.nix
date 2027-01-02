@@ -16,7 +16,7 @@
       '';
     in
     {
-      # Root on tmpfs is set by nixos.ephemeral-root. The Pi 4's microSD slot;
+      # Root on tmpfs is set by nixos.persistence. The Pi 4's microSD slot;
       # os-flash maps the disk to the card reader it writes.
       disko.devices = import ./_disko-layout.nix {
         device = "/dev/mmcblk0";

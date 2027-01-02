@@ -51,6 +51,7 @@
   flake.modules.nixos.paseo =
     {
       config,
+      lib,
       pkgs,
       ...
     }:
@@ -66,10 +67,9 @@
       imports = [ "${inputs.paseo}/nix/module.nix" ];
 
       # PASEO_HOME: agent sessions, schedules, projects and logs.
-      persistence.directories = [
+      home-manager.users.${cfg.user}.persistence.directories = [
         {
-          directory = cfg.dataDir;
-          inherit (cfg) user group;
+          directory = lib.removePrefix "${hmUser.home.homeDirectory}/" cfg.dataDir;
           mode = "0700";
         }
       ];
@@ -108,6 +108,12 @@
             dictation.enabled = false;
             voiceMode.enabled = false;
           };
+          # The default command with agy's telemetry off.
+          agents.providers.antigravity.command = [
+            "agy"
+            "acp"
+            "--disable-telemetry"
+          ];
         };
       };
 

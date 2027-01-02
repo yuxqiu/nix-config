@@ -9,7 +9,7 @@
       ...
     }:
     let
-      # The root is wiped at boot (modules/base/ephemeral-root.nix), which
+      # The root is wiped at boot (modules/base/persistence.nix), which
       # declares persistence.storage and persistence.keptPaths.
       ephemeralRoot = config.preservation.enable or false;
       inherit (config.persistence) storage;

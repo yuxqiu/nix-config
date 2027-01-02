@@ -138,9 +138,6 @@
       "dom.push.connection.enabled" = false;
       "dom.push.serverURL" = "";
 
-      # disable activity stream
-      "browser.newtabpage.activity-stream.discoverystream.enabled" = false;
-
       # disable topsites
       "browser.topsites.contile.enabled" = false;
       "browser.topsites.contile.endpoint" = "";

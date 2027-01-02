@@ -22,15 +22,10 @@
             description = "NixOS system state version";
           };
 
-          homeManager = lib.mkOption {
-            type = lib.types.nullOr (
+          homeManager.users = lib.mkOption {
+            type = lib.types.attrsOf (
               lib.types.submodule {
                 options = {
-                  username = lib.mkOption {
-                    type = lib.types.str;
-                    description = "Username for the home-manager user";
-                  };
-
                   stateVersion = lib.mkOption {
                     type = lib.types.str;
                     description = "Home Manager state version";
@@ -39,13 +34,13 @@
                   modules = lib.mkOption {
                     type = lib.types.listOf lib.types.deferredModule;
                     default = [ ];
-                    description = "List of home-manager modules to include for this NixOS configuration";
+                    description = "List of home-manager modules for this user";
                   };
                 };
               }
             );
-            default = null;
-            description = "Home Manager configuration for this host's primary user, or null for a headless/root-only host";
+            default = { };
+            description = "Home Manager configuration of this host's users, by login name; none for a root-only host";
           };
 
           modules = lib.mkOption {
@@ -92,11 +87,11 @@
           ++ lib.optional (builtins.pathExists (hostFile name "_hardware-configuration.nix")) (
             hostFile name "_hardware-configuration.nix"
           )
-          ++ (lib.optional (cfg.homeManager != null) {
-            home-manager.users.${cfg.homeManager.username} = {
-              imports = cfg.homeManager.modules;
-              home.stateVersion = cfg.homeManager.stateVersion;
-            };
+          ++ (lib.optional (cfg.homeManager.users != { }) {
+            home-manager.users = lib.mapAttrs (_: user: {
+              imports = user.modules;
+              home.stateVersion = user.stateVersion;
+            }) cfg.homeManager.users;
             # Home Manager evaluates its own nixpkgs, so the facts and the
             # nixpkgs config are passed in again. Not useGlobalPkgs: Stylix's
             # Home Manager module adds nixpkgs overlays, which that refuses.

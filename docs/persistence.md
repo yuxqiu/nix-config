@@ -1,6 +1,6 @@
-# Ephemeral root
+# Persistence on an ephemeral root
 
-A host that includes `nixos.ephemeral-root` (`modules/base/ephemeral-root.nix`)
+A host that includes `nixos.persistence` (`modules/base/persistence.nix`)
 has `/` on a tmpfs, which is empty at every boot. Only the paths listed in
 `persistence` survive. They are kept on a persistent filesystem and
 bind-mounted at the same paths by
@@ -13,8 +13,8 @@ Two places list kept paths:
 - The host's own `persistence.nix` lists host-only data, such as documents and
   the dotfiles checkout.
 
-Hosts using it: `cedrus` ([docs/cedrus.md](cedrus.md)) and `dracaena`
-([docs/dracaena.md](dracaena.md)).
+Hosts using it: `cedrus` ([docs/cedrus.md](cedrus.md)), `dracaena`
+([docs/dracaena.md](dracaena.md)) and `ficus` ([docs/ficus.md](ficus.md)).
 
 To set up a machine with an ephemeral root, follow
 [*Setting up a machine*](../README.md#setting-up-a-machine) in the README. It
@@ -46,7 +46,7 @@ A path that activation reads must be mounted in the initrd: set
 
 ## Opting in
 
-A host includes `nixos.ephemeral-root` and sets the following in its own
+A host includes `nixos.persistence` and sets the following in its own
 directory:
 
 | Setting | Why |
@@ -185,5 +185,5 @@ file is a bind mount, which a rename cannot replace.
 
 ## Testing the module
 
-`nix build .#checks.<system>.ephemeral-root` (for example, `x86_64-linux`) runs a
+`nix build .#checks.<system>.persistence` (for example, `x86_64-linux`) runs a
 VM test of the module. It needs a Linux machine with KVM, or a Linux builder.

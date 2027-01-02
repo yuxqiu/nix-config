@@ -93,11 +93,12 @@
         }
 
         # Movement: hjkl + arrows move by display line (wrap-aware)
+        # Not after an operator: gj and gk are characterwise there where lines
+        # wrap, so `dj` would delete part of two lines.
         {
           mode = [
             "n"
             "x"
-            "o"
           ];
           key = "j";
           action = "gj";
@@ -107,7 +108,6 @@
           mode = [
             "n"
             "x"
-            "o"
           ];
           key = "k";
           action = "gk";
@@ -117,7 +117,6 @@
           mode = [
             "n"
             "x"
-            "o"
           ];
           key = "<Down>";
           action = "gj";
@@ -127,7 +126,6 @@
           mode = [
             "n"
             "x"
-            "o"
           ];
           key = "<Up>";
           action = "gk";

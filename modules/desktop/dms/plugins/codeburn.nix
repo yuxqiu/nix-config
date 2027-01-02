@@ -25,13 +25,9 @@
         };
       };
 
-      # The plugin's provider scripts run `codeburn` and `jq` from PATH. The
-      # DMS user service gets the Home Manager profile
-      # (/etc/profiles/per-user/$USER/bin) on its PATH through NixOS's
-      # /etc/environment.d/50-systemd-path.conf.
-      home.packages = [
-        codeburn
-        pkgs.jq
-      ];
+      # The plugin's provider scripts run `codeburn` and `jq` (base.nix) from
+      # PATH. The DMS user service gets the Home Manager and system profiles on
+      # its PATH through NixOS's /etc/environment.d/50-systemd-path.conf.
+      home.packages = [ codeburn ];
     };
 }

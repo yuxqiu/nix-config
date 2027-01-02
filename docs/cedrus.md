@@ -9,7 +9,7 @@
 
 ## Ephemeral root
 
-`/` is a tmpfs. [docs/ephemeral-root.md](ephemeral-root.md) explains how it
+`/` is a tmpfs. [docs/persistence.md](persistence.md) explains how it
 works and how to keep new paths; the README's
 [*Setting up a machine*](../README.md#setting-up-a-machine) covers setting up
 another one.
@@ -21,7 +21,7 @@ include documents, the dotfiles checkout, and the Gurobi license in
 ### Disk layout
 
 The recommended layout from
-[docs/ephemeral-root.md](ephemeral-root.md#recommended-disk-layout), set up in
+[docs/persistence.md](persistence.md#recommended-disk-layout), set up in
 `profiles/hosts/cedrus/disks.nix`:
 
 - One LUKS2 partition (`nvme0n1p5`, named by its PARTUUID) holds btrfs. Its

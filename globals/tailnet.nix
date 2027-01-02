@@ -14,7 +14,7 @@
 
     config.tailnet = {
       cedrus = "cedrus.taile30f2a.ts.net";
-      dracaena = "snowflake.taile30f2a.ts.net";
+      dracaena = "dracaena.taile30f2a.ts.net";
       ficus = "ficus.taile30f2a.ts.net";
     };
   };

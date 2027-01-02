@@ -11,7 +11,7 @@
 # generation still boots the old root.
 {
   pkgs,
-  nixosEphemeralRoot,
+  nixosPersistence,
   nixosBase,
   genericBase,
 }:
@@ -73,8 +73,8 @@ let
       inherit (pkgs.stdenv.hostPlatform) system;
       modules = [
         hardware
-        nixosEphemeralRoot
-        # Home Manager, which nixos.ephemeral-root configures.
+        nixosPersistence
+        # Home Manager, which nixos.persistence configures.
         nixosBase
         genericBase
         {
@@ -225,7 +225,7 @@ pkgs.testers.runNixOSTest {
             machine_id = desktop.succeed("cat /etc/machine-id")
             alice_uid = desktop.succeed("id -u alice")
 
-        with subtest("convert: nixos-rebuild boot into the ephemeral-root system"):
+        with subtest("convert: nixos-rebuild boot into the system with an ephemeral root"):
             # What `nixos-rebuild boot --flake .#desktop` does with the built system.
             desktop.succeed(
                 "nix-env -p /nix/var/nix/profiles/system --set $(readlink -f /etc/converted)"

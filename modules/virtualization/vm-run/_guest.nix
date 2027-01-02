@@ -52,7 +52,7 @@ let
         };
         internet = lib.mkOption {
           type = lib.types.bool;
-          description = "Whether the guest gets a network device with internet access (and nothing local; see _launcher.nix).";
+          description = "Whether the guest gets a network device with internet access (and nothing local; see _namespaces.nix).";
         };
         seeds = lib.mkOption {
           type = lib.types.listOf lib.types.package;

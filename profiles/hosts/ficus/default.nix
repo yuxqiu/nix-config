@@ -24,7 +24,8 @@
         # security
         config.flake.modules.nixos.hardening
         config.flake.modules.nixos.coredump
-        config.flake.modules.nixos.ephemeral-root
+        # Wipes / at every boot; only the paths listed in `persistence` are kept.
+        config.flake.modules.nixos.persistence
 
         # services
         config.flake.modules.nixos.journald

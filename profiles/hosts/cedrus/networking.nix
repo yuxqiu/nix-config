@@ -1,5 +1,5 @@
 {
   flake.modules.nixos.cedrus = {
-    networking.hostName = "pc";
+    networking.hostName = "cedrus";
   };
 }

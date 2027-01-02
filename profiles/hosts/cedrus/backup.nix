@@ -13,8 +13,10 @@
         "--keep-weekly 4"
         "--keep-monthly 6"
       ];
-      iosMount = "/tmp/restic-ios";
-      chatMount = "/tmp/restic-ios-chat";
+      # In root's /run: the unit sees the real /tmp (PrivateTmp= below), where
+      # any user could take these names first.
+      iosMount = "/run/restic-ios";
+      chatMount = "/run/restic-ios-chat";
       rootOwnedSecret = {
         mode = "0400";
         owner = config.users.users.root.name;
@@ -103,12 +105,19 @@
 
       systemd.services = {
         "restic-backups-home".path = lib.mkAfter [ pkgs.rclone ];
-        "restic-backups-ios".path = lib.mkAfter [
-          pkgs.rclone
-          pkgs.util-linux
-          pkgs.ifuse
-          pkgs.libimobiledevice
-        ];
+        "restic-backups-ios" = {
+          path = lib.mkAfter [
+            pkgs.rclone
+            pkgs.util-linux
+            pkgs.ifuse
+            pkgs.libimobiledevice
+          ];
+          # backupPrepareCommand runs in ExecStartPre=. With PrivateTmp=, which
+          # nixpkgs turns on (services/backup/restic.nix), the unit has a mount
+          # namespace, where what it mounts is gone before ExecStart= runs
+          # restic (systemd.exec(5), "PrivateMounts=").
+          serviceConfig.PrivateTmp = lib.mkForce false;
+        };
       };
 
       environment.systemPackages = [

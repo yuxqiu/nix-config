@@ -51,6 +51,7 @@
   callPackage,
   writeShellApplication,
   coreutils,
+  diffutils,
   findutils,
   gawk,
   openssh,
@@ -72,6 +73,7 @@ callPackage ../../../lib/completion { } (writeShellApplication {
   name = "vm-run";
   runtimeInputs = [
     coreutils
+    diffutils
     findutils
     gawk
     openssh
@@ -175,8 +177,12 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       printf '%s' "$cmd"
     }
 
-    # pid is pasta's, which leads the run's process group (QEMU included).
-    instance_alive() { [ -f "$1/pid" ] && kill -0 "$(cat "$1/pid")" 2>/dev/null; }
+    # pid is pasta's, which leads the run's process group (QEMU included). The
+    # directory outlives a reboot, after which that pid is another process's.
+    instance_alive() {
+      [ -f "$1/pid" ] && cmp -s "$1/boot-id" /proc/sys/kernel/random/boot_id &&
+        kill -0 "$(cat "$1/pid")" 2>/dev/null
+    }
     instance_kill() { kill -- "-$(cat "$1/pid")" 2>/dev/null || true; }
 
     # A name under ${workMount}: the given one or DIR's basename, which must be
@@ -209,15 +215,16 @@ callPackage ../../../lib/completion { } (writeShellApplication {
         local name
         if [ -f "$dir/mounts" ]; then
           while IFS= read -r name; do
-            # Absent when `unmount` stopped between its rmdir and its record.
+            # Absent when `umount` stopped between its rmdir and its record.
             [ -d "$dir/work/$name" ] || continue
             rmdir -- "$dir/work/$name" \
               || die "mapped directory $dir/work/$name is not empty; leaving $dir in place"
           done < <(awk -F'\t' '{ print $1 }' "$dir/mounts")
         fi
-        # A directory the guest made read-only (a Go module cache) cannot be
-        # emptied until it is writable again.
-        find "$dir/work" -xdev -type d ! -perm -u+w -exec chmod u+w -- {} +
+        # A directory the guest made read-only (a Go module cache) or
+        # unreadable cannot be emptied until its owner has all rights again.
+        # `;`, not `+`: changed before find goes into it.
+        find "$dir/work" -xdev -type d ! -perm -u+rwx -exec chmod u+rwx -- {} \;
         rm -rf --one-file-system -- "$dir/work" \
           || die "could not delete what the guest left in $dir/work; leaving $dir in place"
       fi
@@ -314,6 +321,7 @@ callPackage ../../../lib/completion { } (writeShellApplication {
         VM_RUN_CPUS=$cpus VM_RUN_MEM=$mem \
         setsid ${namespaces.enter} "$resolver" "$runner" \
         > "$dir/console.log" 2>&1 &
+      cp /proc/sys/kernel/random/boot_id "$dir/boot-id"
       echo "$!" > "$dir/pid"
 
       # Boot takes 6-8 s (agent, forge and offline templates, host wall
@@ -322,14 +330,17 @@ callPackage ../../../lib/completion { } (writeShellApplication {
       # finish: templates prepare the user's environment in boot services.
       # The 60 s cap is the owner's chosen margin over that measurement, not a
       # measured bound.
-      local tries=0
-      until guest_ssh "$dir" 'systemctl is-system-running --wait >/dev/null; true' </dev/null >/dev/null 2>&1; do
+      # A boot that hangs is cut off by the guest's `timeout` (status 124).
+      local deadline=$((SECONDS + 60)) left
+      until
+        left=$((deadline - SECONDS))
+        guest_ssh "$dir" "timeout $((left > 0 ? left : 1)) systemctl is-system-running --wait >/dev/null; [ \$? -ne 124 ]" </dev/null >/dev/null 2>&1
+      do
         if ! instance_alive "$dir"; then
           tail -n 20 "$dir/console.log" >&2
           die "VM exited during boot"
         fi
-        tries=$((tries + 1))
-        if [ "$tries" -ge 120 ]; then
+        if [ "$SECONDS" -ge "$deadline" ]; then
           tail -n 20 "$dir/console.log" >&2
           die "VM did not finish booting within 60 s"
         fi

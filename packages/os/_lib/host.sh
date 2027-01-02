@@ -1,7 +1,8 @@
 # Shared by the os-* tools that give a host its age key (make_key,
 # grant_host_key), prepended to each script's text.
 # Run from the flake root; `nix` comes from PATH, the system's Nix, matching
-# its daemon. Needs jq, yq (yq-go), grep, age and sops-update-key on PATH.
+# its daemon. Needs jq, yq (yq-go), grep, age and sops-update-key on PATH;
+# known_hosts_file also ssh and awk.
 
 die() {
   echo "${0##*/}: $*" >&2
@@ -62,6 +63,12 @@ grant_host_key() {
   else
     sops-update-key add admin "$1" "$secrets"
   fi
+}
+
+# The file ssh keeps the keys of host $1 in (ssh_config(5), UserKnownHostsFile;
+# its first one).
+known_hosts_file() {
+  ssh -G "$1" | awk '$1 == "userknownhostsfile" { print $2 }'
 }
 
 # write_key_pub <key> [command prefix...]: writes <key>.pub, the key's

@@ -55,17 +55,14 @@
           # make their own requests.
           "browser.topsites.contile.enabled" = false;
           "browser.newtabpage.enabled" = false;
-          "browser.newtabpage.activity-stream.discoverystream.enabled" = false;
           "browser.newtabpage.activity-stream.feeds.system.topstories" = false;
           "browser.newtabpage.activity-stream.feeds.system.topsites" = false;
           "browser.newtabpage.activity-stream.feeds.systemtick" = false;
           "browser.newtabpage.activity-stream.showSponsored" = false;
           "browser.newtabpage.activity-stream.showSponsoredTopSites" = false;
-          "browser.messaging-system.whatsNewPanel.enabled" = false;
           "browser.startup.homepage_override.mstone" = "ignore";
           "browser.region.update.enabled" = false;
           "browser.search.update" = false;
-          "browser.search.geoip.url" = "";
           "geo.enabled" = false;
           "geo.provider.network.url" = "";
           "browser.region.network.url" = "";
@@ -86,14 +83,11 @@
           "privacy.trackingprotection.cryptomining.enabled" = false;
           "privacy.trackingprotection.emailtracking.enabled" = false;
           "privacy.trackingprotection.fingerprinting.enabled" = false;
-          "privacy.trackingprotection.origin_telemetry.enabled" = false;
           "privacy.trackingprotection.socialtracking.enabled" = false;
           "services.settings.server" = "";
           "app.normandy.enabled" = false;
           "app.shield.optoutstudies.enabled" = false;
-          "messaging-system.rsexperimentloader.enabled" = false;
-          "toolkit.coverage.opt-out" = true;
-          "toolkit.telemetry.coverage.opt-out" = true;
+          "nimbus.rollouts.enabled" = false;
           "beacon.enabled" = false;
           "security.OCSP.enabled" = 0;
           "browser.discovery.enabled" = false;
@@ -108,11 +102,9 @@
           "browser.safebrowsing.downloads.remote.block_potentially_unwanted" = false;
           "browser.safebrowsing.downloads.remote.block_uncommon" = false;
           "browser.safebrowsing.blockedURIs.enabled" = false;
-          "browser.safebrowsing.passwords.enabled" = false;
           "network.prefetch-next" = false;
           "network.dns.disablePrefetch" = true;
           "network.http.speculative-parallel-limit" = 0;
-          "network.predictor.enabled" = false;
           "dom.push.enabled" = false;
         };
       };

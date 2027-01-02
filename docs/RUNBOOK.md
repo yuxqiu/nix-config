@@ -14,13 +14,13 @@ Do not activate configurations on the user's behalf.
 
 ### Host names
 
-The flake name, the runtime hostname, and the login user differ:
+The profile directory, the NixOS output, the hostname and the tailnet name are the same. The login users:
 
-| Profile directory and NixOS output | Runtime hostname | Login user |
-| --- | --- | --- |
-| `cedrus` | `pc` | `yuxqiu` |
-| `dracaena` | `snowflake` | `snowflake` |
-| `ficus` | `ficus` | none (root over SSH) |
+| Host | Login user |
+| --- | --- |
+| `cedrus` | `yuxqiu` |
+| `dracaena` | `bot` |
+| `ficus` | none (root over SSH) |
 
 ### Apply a configuration manually
 
@@ -28,7 +28,7 @@ To apply manually, name the host's output:
 
 ```sh
 os-switch cedrus
-os-switch dracaena root@snowflake.taile30f2a.ts.net
+os-switch dracaena root@dracaena.taile30f2a.ts.net
 os-switch ficus root@ficus.taile30f2a.ts.net
 ```
 
@@ -37,8 +37,8 @@ os-switch ficus root@ficus.taile30f2a.ts.net
 `--boot` makes the new generation the boot default without activating it (`nh os boot`); it takes effect at the next reboot. Use it for a change that must not happen on a live system, such as moving kept files between bind mounts and symlinks:
 
 ```sh
-os-switch dracaena root@snowflake.taile30f2a.ts.net --boot
-ssh root@snowflake.taile30f2a.ts.net systemctl reboot
+os-switch dracaena root@dracaena.taile30f2a.ts.net --boot
+ssh root@dracaena.taile30f2a.ts.net systemctl reboot
 ```
 
 `os-switch`, `os-install`, `os-flash`, `os-bootstrap` and `os-spec` tab-complete in zsh and bash: hosts from `profiles/hosts/` (run from the flake root), targets from your ssh hosts or (`os-flash`) removable disks, then their flags.
@@ -52,7 +52,7 @@ For a remote target, cedrus evaluates and the target builds by default (`nh os s
 | `… --build-on local` | cedrus | cedrus | nh `--target-host`; the closure is copied over |
 
 ```sh
-os-switch dracaena root@snowflake.taile30f2a.ts.net --build-on remote
+os-switch dracaena root@dracaena.taile30f2a.ts.net --build-on remote
 ```
 
 - The default fails with `cannot add path '…' because it lacks a signature by a trusted key` if evaluating the host builds a package that no trusted cache has signed: Nix builds it on the target and cedrus refuses the unsigned copy. Use `--build-on remote` then. Check what evaluation builds with `nix eval --raw --option trace-import-from-derivation true .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`; for dracaena it builds nothing.
@@ -78,7 +78,7 @@ The `os-switch` default and `os-install --build-on remote` print two warnings. B
 Build dracaena on dracaena without activating it:
 
 ```sh
-os-switch dracaena root@snowflake.taile30f2a.ts.net --dry
+os-switch dracaena root@dracaena.taile30f2a.ts.net --dry
 ```
 
 nh's `--dry` builds and shows the package diff, then stops before activation. To build on cedrus instead (under emulation): `nix build .#nixosConfigurations.dracaena.config.system.build.toplevel --no-link --print-out-paths`.
@@ -188,7 +188,7 @@ From another platform, select a check explicitly and supply a compatible remote 
 
 ```sh
 nix build .#checks.aarch64-linux.nixos-dracaena --no-link -L \
-  --builders 'ssh://root@snowflake.taile30f2a.ts.net aarch64-linux'
+  --builders 'ssh://root@dracaena.taile30f2a.ts.net aarch64-linux'
 ```
 
 - The remote-builder command requires SSH access for the Nix daemon. An interactive user SSH login alone does not give that access.
@@ -349,7 +349,7 @@ Caveats:
 
 ## Rex
 
-The Rex server runs as the user service `rex` on cedrus and dracaena and listens on the host's tailnet address, port 7297. On cedrus it runs only while the user is logged in (no lingering); on dracaena `snowflake` lingers, so it runs from boot. The phone (signed in to Tailscale as the node owner) connects to:
+The Rex server runs as the user service `rex` on cedrus and dracaena and listens on the host's tailnet address, port 7297. On cedrus it runs only while the user is logged in (no lingering); on dracaena `bot` lingers, so it runs from boot. The phone (signed in to Tailscale as the node owner) connects to:
 
 ```text
 http://cedrus.<tailnet>.ts.net:7297
@@ -373,15 +373,15 @@ Update Rex to the current stable release with `nix flake update rex`.
 
 ## Paseo
 
-The Paseo daemon runs on dracaena as the system service `paseo`, as `snowflake`, from boot. It serves the web page to the tailnet only:
+The Paseo daemon runs on dracaena as the system service `paseo`, as `bot`, from boot. It serves the web page to the tailnet only:
 
 ```text
-https://snowflake.<tailnet>.ts.net:6767
+https://dracaena.<tailnet>.ts.net:6767
 ```
 
-cedrus has only the desktop app. Add dracaena in it once: "Direct connection", host `snowflake.<tailnet>.ts.net`, port 6767, "Use SSL" on. OpenSnitch asks the first time the app connects.
+cedrus has only the desktop app. Add dracaena in it once: "Direct connection", host `dracaena.<tailnet>.ts.net`, port 6767, "Use SSL" on. OpenSnitch asks the first time the app connects.
 
-Check the daemon and the page's address (as root), and the schedules (as `snowflake`):
+Check the daemon and the page's address (as root), and the schedules (as `bot`):
 
 ```sh
 systemctl status paseo tailscale-serve
@@ -397,7 +397,7 @@ A switch that changes the service restarts the daemon, which ends running agents
 cedrus ran a daemon of its own before. If its data is still there, delete it:
 
 ```sh
-sudo rm -rf "/disk/home/$USER/.paseo"
+sudo rm -rf "/persist/home/$USER/.paseo"
 ```
 
 ## On-demand firewall ports
@@ -423,24 +423,12 @@ firewall-port fluxcast close
 
 `fluxcast --doctor` lists what it can use. Warnings about `xrandr` and wpa_supplicant D-Bus access are expected: they are for X11 and for the `wpas` backend, which this setup doesn't use. `dnsmasq` must show `ok`; without it FluxCast refuses to cast. `--wfd-uibc` (TV input back to the laptop) also needs TCP 7239, which its `onDemandPorts` entry doesn't open.
 
-## Axel (cedrus)
-
-Run `axel` in a Rex terminal. The first run asks for the first agent's name. `axel doctor` checks Rex, the keystore and the database. State is kept in `~/.axel` and `~/.config/axel`.
-
-Update with `nix flake update axel`. Don't use `axel update`: it pipes the upstream install script to `sh`. If the build fails in `postPatch` with a `--replace-fail` error, upstream changed the release-check code: read the new `crates/tui/src/updates.rs` and adjust the substitution in `modules/dev/ai/axel.nix`.
-
-On a low-memory build machine, build axel by itself before the toplevel, so rustc and the evaluator don't run out of memory together:
-
-```sh
-nix build --impure --no-link --expr 'let f = builtins.getFlake (toString ./.); in builtins.head (builtins.filter (p: (p.pname or "") == "axel") f.nixosConfigurations.cedrus.config.home-manager.users.yuxqiu.home.packages)'
-```
-
 ## SSH host aliases
 
 The SSH module uses the `tailnet` keys directly as aliases: `cedrus` and `dracaena`. Each entry sets only the destination hostname. The aliases set no `User`, so supply the login user on the command line:
 
 ```sh
-ssh snowflake@dracaena
+ssh bot@dracaena
 ssh root@dracaena
 ```
 
@@ -456,19 +444,19 @@ ssh -G root@dracaena
 
 ```sh
 pass-ssh github-login github-sign          # on cedrus, into sshure; asks for the sudo password
-ssh -t root@dracaena pass-ssh github-bot-login github-bot-sign   # from cedrus, into snowflake's ssh-agent
+ssh -t root@dracaena pass-ssh github-bot-login github-bot-sign   # from cedrus, into bot's ssh-agent
 ```
 
 1. Open the link it prints and approve the login in the browser. Check that the link starts with `https://account.proton.me/`.
 2. It logs out of Proton Pass, then adds the keys and prints one `Identity added` line per key.
 
-- On dracaena, always run it as root over ssh, never from a `snowflake` shell (THREAT_MODEL, "SSH keys for agents").
+- On dracaena, always run it as root over ssh, never from a `bot` shell (THREAT_MODEL, "SSH keys for agents").
 - Load only keys made for the agents into dracaena: it signs without asking.
 - A name that is unknown, or that two items share, adds nothing and lists the titles in the vault.
 - `LOGOUT FAILED`: no key was added, and the login is still valid at Proton. Revoke it at account.proton.me, under *Security and privacy*, *Session management*.
 - A key with a passphrase asks for it in the terminal. `pass-ssh` does not read it from the item's hidden field.
 - An account with an extra password for Proton Pass does not work: pass-cli asks for it on a terminal, which the login has none of.
-- Loaded keys: `ssh-add -l` on cedrus, `ssh snowflake@dracaena ssh-add -l` for dracaena. Remove them all with `ssh-add -D`.
+- Loaded keys: `ssh-add -l` on cedrus, `ssh bot@dracaena ssh-add -l` for dracaena. Remove them all with `ssh-add -D`.
 - Tab completes the key names in `globals/identity.nix`, since asking Proton Pass would need a login.
 
 `nix build .#checks.x86_64-linux.pass-ssh` tests it with a fake Proton Pass: which keys are loaded, the logout on every way out, and whether the user's other processes can read the login.
@@ -528,7 +516,7 @@ For the iPhone repository, use `restic-ios`. Select the stored subdirectory that
 The DMS shell, greeter, plugin registry, and search inputs use the canonical `duxlabs-dev` repositories. Update those inputs together when you follow upstream changes:
 
 ```sh
-nix flake update dms dank-greeter dms-plugin-registry danksearch dankcalendar
+nix flake update dms dank-greeter dms-plugin-registry danksearch
 ```
 
 The upstream Home Manager module writes settings and plugins under `~/.config/dms/`. Service restart triggers use the generated settings and plugin settings files there.
@@ -540,9 +528,7 @@ After applying the configuration, check the bar calendar, plugins, search, and g
 ### Calendar
 
 - The built-in bar calendar does not require Dank Calendar for month navigation.
-- Dux Calendar is installed through the `dankcalendar` input, with its systemd service disabled.
-- To start it, use the app launcher or run `dcal`. The bar connects once the backend is running.
-- No calendar autostart entry is declared.
+- Dank Calendar (`dcal`) is not installed.
 - `enableCalendarEvents = false` disables the optional khal dependency.
 
 Local calendar tasks use `~/.config/niri-calendar-todo/tasks.json`. At pinned DMS revision `203b136`:
@@ -619,7 +605,7 @@ Expected Stylix warnings:
 ## Feynman and acpx
 
 - Feynman: `feynman model login` once, then `feynman lit "topic"`. Optional: `feynman alpha login` for alphaXiv. Start it in a project folder: it creates `outputs/`, `papers/` and `notes/` there.
-- acpx: `acpx claude exec "prompt"` for one run; `acpx codex sessions new`, then `acpx codex "prompt"` for a session. It uses each agent's existing login. Set up here: `claude`, `codex`, `antigravity`, `opencode`, `devin`.
+- acpx: `acpx claude exec "prompt"` for one run; `acpx codex sessions new`, then `acpx codex "prompt"` for a session. It uses each agent's existing login. Set up here: `claude`, `codex`, `antigravity`, `opencode`.
 
 ## Commit generation
 
@@ -631,61 +617,9 @@ To select a specific model:
 OPENCODECOMMIT_MODEL=provider/model opencodecommit
 ```
 
-## Hunk GitHub reviews
+## Hunk comment export
 
-`modules/dev/ai/hunk.nix` installs Hunk and its agent review skill on `cedrus`. It also loads the upstream [hunk-gh-review extension](https://github.com/phl28/hunk-gh-review) from `packages/hunk-gh-review.nix`, pinned to stable v0.1.0. No custom Markdown exporter or F9 export action is installed. The user explicitly chose upstream functionality only.
-
-### Review a GitHub PR
-
-After applying, open a new Hunk session.
-
-For a checkout-free GitHub PR review with an explicit target:
-
-```sh
-gh auth status
-gh pr diff 123 --repo owner/repo | GH_PR_NUMBER=123 GH_PR_REPO=owner/repo hunk patch -
-```
-
-For a local branch with an open PR, `hunk diff` can infer that PR through gh. Inline locations must match the PR diff.
-
-| Key | Action |
-| --- | --- |
-| `c`, then `Ctrl+S` | Add and save a comment |
-| `S` | Confirm the PR, then submit Comment / Approve / Request changes |
-| `T` | Open PR threads and keyboard navigation |
-| `Ctrl+R` | Reply to the selected GitHub thread |
-
-- `Ctrl+R` is configured explicitly, because the extension's default `R` conflicts with Hunk's own note-reply command.
-- Extension actions are also reachable through the Extensions menu.
-
-### What the extension syncs
-
-- The GitHub extension reads human notes and clears notes after submission.
-- GitHub threads refresh on review load and reload, and after replies and submissions.
-- GitHub threads appear in the threads pane. They do not become editable local notes.
-- The extension does not continuously synchronize remote edits and deletions, pending drafts, or file-reviewed markers.
-
-No review was posted during verification. An isolated PTY used stubbed gh responses to check the submit and reply dialogs, then cancelled both.
-
-### Declarative loading
-
-Hunk's config declares `[extensions].paths`, pointing directly at the extension directory in the Nix store. On 0.23.0 this matters:
-
-- Discovery skips a single symlinked folder.
-- Recursive Home Manager file links expose a separate host React import-resolution issue.
-
-The explicit store path passed real extension-loading and thread-rendering checks.
-
-- Hunk supplies React and OpenTUI. The package does not install a second copy.
-- `hunk extension list` lists managed CLI installs. It does not list this configured path.
-
-Preview stable release updates with:
-
-```sh
-nix-update-git check packages/hunk-gh-review.nix
-```
-
-### Local comment export
+Hunk comes from `modules/dev/review.nix`, with tuicr and tongs.
 
 From the reviewed repository root, while the Hunk window stays open:
 
@@ -725,8 +659,9 @@ Generations before 2027-01-01 kept `~/.claude.json` as a file of its own; Claude
 ```sh
 # the host's own, on each host
 cp -p ~/.claude.json ~/.claude/.claude.json
-# the one the agent and forge VMs share, on a host that runs them
-(cd ~/.local/share/vm-run/storage/agent/home/user && cp -p .claude.json .claude/.claude.json)
+# the one the agent and forge VMs share, on a host that runs them: in a VM,
+# since guests can write that storage and could have left a link in it
+vm-run agent -- cp -p /home/user/.claude.json /home/user/.claude/.claude.json
 ```
 
 After a reboot, once Claude Code shows the old settings, delete the originals: `/persist$HOME/.claude.json` and `~/.local/share/vm-run/storage/agent/home/user/.claude.json`.
@@ -735,7 +670,7 @@ If Claude Code reports "Configuration error" before the switch, exit and start i
 
 ## Agent skills
 
-`modules/dev/ai/skills.nix` installs every skill into each agent's skills directory:
+`modules/dev/ai/skills/skills.nix` installs every skill into each agent's skills directory:
 
 - A module adds a source with `skills.sources.<name> = "<directory>"`. Each subdirectory of it that holds a `SKILL.md` is one skill, named after the subdirectory.
 - An agent's module adds the directory it reads with `skills.destinations.<agent> = "<path under $HOME>"`. `~/.agents/skills` is always one of them.
@@ -756,7 +691,7 @@ done
 
 ### One-time cleanup before the first switch from agent-skills-nix
 
-The previous skill manager (agent-skills-nix) linked each skill into its own read-only store tree from an activation script. Home Manager cannot link files through those links. On each machine, run this as the user just before switching (on dracaena, as `snowflake`):
+The previous skill manager (agent-skills-nix) linked each skill into its own read-only store tree from an activation script. Home Manager cannot link files through those links. On each machine, run this as the user just before switching (on dracaena, as the agents' account):
 
 ```sh
 find ~/.agents/skills ~/.codex/skills ~/.config/opencode/skills ~/.gemini/skills -maxdepth 1 \
@@ -790,7 +725,7 @@ Use poteto-mode to <task>.
 
 ### Update the pinned release
 
-`packages/pstack.nix` pins stable release `v0.9.96`, using `version = "0.9.96";` and `rev = "v${version}";` inside the derivation. The derivation rule updates the package version and source hash together.
+`packages/pstack.nix` pins a stable release, using `version` and `rev = "v${version}";` inside the derivation. The derivation rule updates the package version and source hash together.
 
 1. Preview updates with `nix-update-git check packages/pstack.nix`.
 2. Review upstream's release metadata to confirm that the proposed tag is stable.
@@ -839,24 +774,16 @@ Continue to invoke the shared `poteto-mode` skill. It passes the installed skill
 ## git wip
 
 ```sh
-git wip push         # push the current branch to private GitHub <you>/<name>-wip (created via gh if missing), remote `wip`
-git wip push HOST    # push it to HOST:wip/<name>.git (bare repo created over ssh if missing), remote `wip-HOST`
-git wip pull [HOST]  # pull the same branch back (rebases, per pull.rebase); never creates the repo
+git wip push             # push the current branch to private GitHub <you>/<name>-wip (created via gh if missing)
+git wip push HOST:DIR    # push it to HOST:DIR/<name>.git (bare repo created over ssh if missing)
+git wip pull [HOST:DIR]  # pull the same branch back (rebases, per pull.rebase); never creates the repo
 ```
 
 - `<name>` is the `origin` basename. Without `origin`, it is the repo folder name.
+- DIR is as in `scp`: relative to the home directory on HOST unless it starts with `/`. On dracaena use `dev` (`git wip push dracaena:dev`): the rest of the home is wiped at every boot.
 - Each wip repo stores `wip of <origin>`: in the GitHub description, or in the bare repo's `description` file. A mismatch aborts the push or pull, instead of using another project's repo.
-- Pushes and pulls use your own ssh, with its approval prompt. Only repo lookup and creation use `gh`.
-- A pull in a clone without the remote adds it, if the repo exists.
-- `git wip <Tab>` completes `push`/`pull`, then the clone's wip hosts and ssh hosts (zsh and bash).
+- Pushes and pulls use your own ssh, with one connection each (one approval prompt). Only the GitHub repo's lookup and creation use `gh`.
+- The clone keeps no remote and no refs for the wip repo, and no tags go either way.
+- `git wip <Tab>` completes `push`/`pull`, then ssh hosts (zsh and bash).
 
-### Settings that keep the wip remote explicit-only
-
-When `git wip` adds the remote, it sets only its URL (no fetch refspec) and these keys:
-
-- No fetch refspec: pushes and pulls create no `wip-HOST/<branch>` refs, so the wip copy stays out of `git log --all`, `git branch -a` and `git switch`. `git pull` reads it through `FETCH_HEAD`.
-- `remote.<name>.skipFetchAll=true`. Plain `git fetch`, `fetch --all`, and `remote update` then skip the remote.
-- `remote.<name>.pruneTags=false`. The remote has no tags. With `fetch.pruneTags`, an explicit fetch would otherwise delete every local tag.
-- `remote.origin.gh-resolved=base`, for the GitHub wip with a GitHub origin and no gh default yet. Otherwise `gh` on a TTY refuses to pick between the two remotes.
-
-A wip remote added before this (with a fetch refspec and `wip-*/…` refs): `git remote remove wip-HOST` (drops its refs too), then the next `git wip push HOST` or `pull HOST` adds it again. `checkout.defaultRemote=origin`, which older runs set, is harmless; drop it with `git config --unset checkout.defaultRemote` if you like.
+Remotes `wip` and `wip-HOST` in clones used with an older `git wip` are no longer read: `git remote remove <name>`.
