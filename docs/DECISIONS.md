@@ -1,5 +1,13 @@
 # Decisions
 
+## 2027-01-02 — Paseo loads its plugins from a copy under /run (replaces the store paths and "Cost" in "Paseo's plugins are declared in the flake", 2027-01-02)
+
+- What (owner): the service copies the declared plugins to `/run/paseo-plugins` before each start, and `config.json` names the copies.
+- Why: the daemon compiles every plugin at each start before it accepts connections, and for each import reads all directories above the plugin again. `/nix/store` has about 61,000 entries on dracaena: compiling better-paseo took 30 s there and 1.5 s outside it, with the same files. One level deeper in the store is as slow.
+- Evidence, on dracaena with a scratch daemon: it accepts connections after about 10.5 s with the three plugins, 5 s without any. With the plugins in the store they were ready after 36 s. All three ran after a start, a restart and a crash.
+- Accepted: the copies are writable by the daemon's user, as plugins installed in the app are; each start replaces them. They take 14 MB of memory.
+- Rejected: bundling each plugin into one file at build time (as fast, but needs a script around the daemon's internal compiler); `BindReadOnlyPaths` (agents would run in a mount namespace of their own); a symlink (the compiler resolves it to the store); naming the plugins and letting Paseo install them (its config accepts only directories, so this needs a service that installs them and code that keeps its list in `config.json`, and does not pin versions).
+
 ## 2027-01-02 — Paseo's plugins are declared in the flake
 
 - What (owner): better-paseo, genui and host-monitor are packages (`packages/paseo/`), listed in `services.paseo.settings.plugins` as `directory` sources. Plugins are added there, not in the app.

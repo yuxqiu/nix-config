@@ -58,6 +58,16 @@
     let
       cfg = config.services.paseo;
       hmUser = config.home-manager.users.${cfg.user};
+
+      # Plugins run unsandboxed, in the daemon and in the apps, with all of the
+      # user's access. <id> is packages/paseo/paseo-plugin-<id>.nix.
+      plugins = lib.genAttrs [
+        "better-paseo"
+        "genui"
+        "host-monitor"
+      ] (id: inputs.self.packages.${pkgs.stdenv.hostPlatform.system}."paseo-plugin-${id}");
+      # Under /run.
+      pluginsDirectory = "paseo-plugins";
     in
     {
       # nixpkgs packages paseo but ships no module (NixOS/nixpkgs#587943 adds
@@ -117,24 +127,28 @@
             "acp"
             "--disable-telemetry"
           ];
-          # Plugins run unsandboxed, in the daemon and in the apps, with all of
-          # the user's access. <id> is packages/paseo/paseo-plugin-<id>.nix.
           pluginsEnabled = true;
-          plugins =
-            lib.genAttrs
-              [
-                "better-paseo"
-                "genui"
-                "host-monitor"
-              ]
-              (id: {
-                source = "directory";
-                path = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}."paseo-plugin-${id}"}";
-              });
+          plugins = lib.mapAttrs (id: _: {
+            source = "directory";
+            path = "/run/${pluginsDirectory}/${id}";
+          }) plugins;
         };
       };
 
-      # Agents the daemon starts find their settings linked into the home.
-      systemd.services.paseo.after = [ "home-manager-${cfg.user}.service" ];
+      systemd.services.paseo = {
+        # Agents the daemon starts find their settings linked into the home.
+        after = [ "home-manager-${cfg.user}.service" ];
+        # The daemon compiles the plugins at each start, before it accepts
+        # connections, and for each import reads every directory above the
+        # plugin. /nix/store has tens of thousands of entries, which makes that
+        # take most of a minute, so the plugins are loaded from a copy.
+        # The daemon's user can write to it; each start makes a new one.
+        serviceConfig.RuntimeDirectory = pluginsDirectory;
+        preStart = lib.concatLines (
+          lib.mapAttrsToList (
+            id: plugin: "cp -r --no-preserve=mode ${plugin} /run/${pluginsDirectory}/${id}"
+          ) plugins
+        );
+      };
     };
 }
