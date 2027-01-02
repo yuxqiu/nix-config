@@ -1,9 +1,9 @@
 { inputs, ... }:
 {
   # Only for its NixOS module: the package comes from nixpkgs (on
-  # cache.nixos.org), so keep the tag in step with nixpkgs' paseo version.
+  # cache.nixos.org). The two versions need not match.
   flake-file.inputs.paseo = {
-    url = "github:getpaseo/paseo?ref=v0.23.2";
+    url = "github:getpaseo/paseo?ref=v0.23.3";
     flake = false;
   };
 

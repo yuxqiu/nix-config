@@ -114,7 +114,7 @@
       };
     };
     paseo = {
-      url = "github:getpaseo/paseo?ref=v0.23.2";
+      url = "github:getpaseo/paseo?ref=v0.23.3";
       flake = false;
     };
     preservation = {
