@@ -1,5 +1,17 @@
 # Decisions
 
+## 2027-01-02 — The DMS suite is not built when an update is checked on a small machine
+
+- What (owner): RUNBOOK "Check every host on a small machine" leaves out the DMS shell, greeter, plugins, search and Qt runtime. They are still evaluated.
+- Why: every update rebuilds them, under emulation on dracaena, and they usually build.
+- Accepted: a broken DMS build shows only when cedrus is built, which changes nothing there when it fails.
+
+## 2027-01-02 — Agents started by Paseo get `XDG_RUNTIME_DIR`; the `paseo` input and package may differ in version (replaces "The input's tag follows nixpkgs' version" in "Paseo back on dracaena…", 2027-01-01)
+
+- What: the daemon's wrapper (`modules/dev/paseo.nix`) also exports `XDG_RUNTIME_DIR=/run/user/$UID`, next to `SSH_AUTH_SOCK`.
+- Why: Home Manager's zsh startup files (`.zshenv`, `.zprofile`) set `SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent"` in each zsh outside an SSH session, over the daemon's value. Without `XDG_RUNTIME_DIR` that is `/ssh-agent`, so `git` over SSH failed in an agent's shell although the keys were loaded.
+- The `paseo` input gives only the NixOS module, so its version need not match nixpkgs' package (owner). `os-update` moves it.
+
 ## 2027-01-02 — `gh` on dracaena is logged in as the bot (replaces "Paseo without a standing GitHub token…", 2026-11-03, for dracaena)
 
 - What (owner): dracaena includes `homeManager.gh`, which keeps the login of `yuxqiu-bot`, made in the browser. Agents find with it the repositories the bot is a collaborator on, private ones included, and work with issues and pull requests.

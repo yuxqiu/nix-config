@@ -79,11 +79,13 @@
         group = "users";
         # Agents get what a login shell of the user would give them: Home
         # Manager's session variables (opencode finds its settings through
-        # OPENCODE_CONFIG) and the user's OpenSSH agent (services.ssh-agent). A
-        # system service has no XDG_RUNTIME_DIR, and the user's UID is allocated
-        # on the host, so the socket's path (/run/user/$UID, pam_systemd(8)) is
-        # made when the daemon starts. The socket may appear later: ssh opens it
-        # on each use.
+        # OPENCODE_CONFIG), XDG_RUNTIME_DIR and the user's OpenSSH agent
+        # (services.ssh-agent). A system service has no XDG_RUNTIME_DIR, and the
+        # user's UID is allocated on the host, so the path (/run/user/$UID,
+        # pam_systemd(8)) is made when the daemon starts. An agent's zsh sets
+        # SSH_AUTH_SOCK anew from XDG_RUNTIME_DIR (Home Manager's startup files);
+        # programs started without a shell read the daemon's. The socket may
+        # appear later: ssh opens it on each use.
         package = pkgs.symlinkJoin {
           inherit (pkgs.paseo) pname version meta;
           paths = [ pkgs.paseo ];
@@ -91,7 +93,8 @@
           postBuild = ''
             wrapProgram $out/bin/paseo-server \
               --run '. ${hmUser.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh' \
-              --run 'export SSH_AUTH_SOCK="/run/user/$UID/${hmUser.services.ssh-agent.socket}"'
+              --run 'export XDG_RUNTIME_DIR="/run/user/$UID"' \
+              --run 'export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/${hmUser.services.ssh-agent.socket}"'
           '';
         };
         # No login: whoever reaches the port gets a shell as the user. Only
