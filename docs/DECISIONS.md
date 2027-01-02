@@ -1,5 +1,20 @@
 # Decisions
 
+## 2027-01-02 — Paseo's plugins are declared in the flake
+
+- What (owner): better-paseo, genui and host-monitor are packages (`packages/paseo/`), listed in `services.paseo.settings.plugins` as `directory` sources. Plugins are added there, not in the app.
+- Why: the daemon keeps its plugin list in `config.json`, which is written anew at every start, so plugins installed in the app disappeared. As packages their versions are pinned, and `os-update` moves them.
+- Plugins run unsandboxed as the daemon's user, and in the apps that connect. An update runs new code there, as for any package.
+- better-paseo's checks for new versions of itself and of the agents are patched off by default. Its settings can turn them on.
+- Cost: Paseo compiles every plugin at each start before it accepts connections (`plugins/compiler-build.js` in its server). On dracaena this took 36 s with the three, against 3 s without plugins.
+- Requests left as they are, made when a reply or card is drawn, without a click, so the agent's text picks the site:
+  - better-paseo loads the icon of each public site linked in a chat or listed in a web search, first from the viewing device, which the site then sees, then from the daemon. No setting turns off only this.
+  - genui's daemon part fetches an image from any address a card names, and looks up images, places and maps (Wikimedia Commons, photon.komoot.io, OpenStreetMap). Its setting `webLookups` turns these off. A pull request card runs `gh pr view` with the account's login; this has no setting.
+- Requests the reader makes: better-paseo's daemon part fetches a link's title on hover (setting `linkTitles`), and translates on request, by default with a free service of Microsoft, Google, Tencent or Yandex, which gets the text. host-monitor makes none.
+- genui also acts on agents: it adds its instructions to their system prompt (setting `autoInstructions`), sends a follow-up message when a card fails to draw (`autoRepair`), and approves the use of its own tool.
+- Evidence: read in the plugins' sources. A scratch daemon on dracaena, started with the generated `config.json` and the app's earlier installs still in `~/.paseo/plugins`, lists the three as running. Not checked: the plugins in a connected app.
+- Rejected: writing `config.json` only when it is missing (the flake's settings would stop applying); merging the plugin list into it at start (the versions would stay unpinned, and the list outside the flake).
+
 ## 2027-01-02 — The DMS suite is not built when an update is checked on a small machine
 
 - What (owner): RUNBOOK "Check every host on a small machine" leaves out the DMS shell, greeter, plugins, search and Qt runtime. They are still evaluated.

@@ -295,6 +295,9 @@ The account and the machine isolate agent-run commands.
   agent can leave one that starts agents again after a reboot. Everything else
   a hijacked agent leaves is gone at the next reboot (root on tmpfs). On this
   server, reboots are rare.
+- Paseo's plugins run unsandboxed in the daemon, as the agent account, and in the
+  apps that connect to it. Their versions are pinned, but an update brings in
+  their authors' new code without a review.
 - Paseo and Rex give a shell in the agent account without a login. For both, the
   tailnet's access rules decide who can connect. Paseo also answers on the
   server's own loopback address, so every process on the server can use it. The

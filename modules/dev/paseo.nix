@@ -117,6 +117,20 @@
             "acp"
             "--disable-telemetry"
           ];
+          # Plugins run unsandboxed, in the daemon and in the apps, with all of
+          # the user's access. <id> is packages/paseo/paseo-plugin-<id>.nix.
+          pluginsEnabled = true;
+          plugins =
+            lib.genAttrs
+              [
+                "better-paseo"
+                "genui"
+                "host-monitor"
+              ]
+              (id: {
+                source = "directory";
+                path = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}."paseo-plugin-${id}"}";
+              });
         };
       };
 

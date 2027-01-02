@@ -164,7 +164,7 @@ It writes `flake.nix`, updates `flake.lock` for new and removed inputs, and adds
 - To let an input keep its own copy of a nested input, set `inputs.<nested>.autoFollow = false;` on it in the module.
 - `os-update` moves inputs pinned to a tag (`?ref=<tag>`) in the modules, then runs `write-flake`. To hold one back, end its line with `# pin`.
 - "cannot hash the dependencies of ...": nix-update-git can't compute `npmDepsHash` next to a `postPatch` or `patches`, nor `cargoHash` next to `cargoPatches`. It skips that package and updates the rest; `os-update` finishes, then exits 1. For an npm package, set `npmDeps` instead, as in `packages/folio.nix`, so its version still updates.
-- A hash mismatch in `folio-*-npm-deps`, `codeburn-*-npm-deps` or `acpx-*-pnpm-deps` after `os-update`: the version moved and the dependency hash is set by hand. Put the hash nix prints into `npmDeps.hash` (codeburn also has `dashDeps.hash` and `recapDeps.hash`; acpx has `pnpmDeps.hash`). The version in these names is what makes an old hash fail: without it Nix silently reuses the previous version's dependencies.
+- A hash mismatch in `folio-*-npm-deps`, `codeburn-*-npm-deps`, `paseo-plugin-better-paseo-*-npm-deps` or `acpx-*-pnpm-deps` after `os-update`: the version moved and the dependency hash is set by hand. Put the hash nix prints into `npmDeps.hash` (codeburn also has `dashDeps.hash` and `recapDeps.hash`; acpx has `pnpmDeps.hash`). The version in these names is what makes an old hash fail: without it Nix silently reuses the previous version's dependencies.
 
 ## Pinned packages
 
@@ -453,6 +453,8 @@ paseo schedule ls
 ```
 
 The daemon's settings are `services.paseo.settings` in the flake, and the desktop app's are in `modules/dev/paseo.nix`. What is changed in the apps is undone at the next start of the daemon, or the next switch or boot of cedrus. Schedules, projects and agent sessions are kept in `~/.paseo` and are not affected.
+
+Plugins are part of `services.paseo.settings`, so add them there, not in the app: read its code (it runs with all of `bot`'s access), package it as `packages/paseo/paseo-plugin-<id>.nix`, with `<id>` from its `paseo-plugin.json`, and add the id to `plugins` in `modules/dev/paseo.nix`. Paseo does not run a manifest's `build` steps for these, so the package must (as better-paseo's does). `os-update` updates the plugins. Their own settings, changed in the app, are in `~/.paseo/plugin-settings` and stay. After a start the daemon refuses connections (503) until the plugins are compiled, about 40 seconds on dracaena.
 
 A switch that changes the service restarts the daemon, which ends running agents. Paseo's version comes from nixpkgs. `os-update` moves the `paseo` input, which gives only the NixOS module; the two versions need not match.
 

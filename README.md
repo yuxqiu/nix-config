@@ -15,7 +15,7 @@ file is enough to wire it in.
 | `profiles/hosts/<host>/` | One directory per machine. `default.nix` lists the modules the host uses; the other files hold its host-specific settings. |
 | `profiles/users/` | Login accounts, included by the hosts that have them. |
 | `flake/` | The plumbing that turns `configurations.nixos` into flake outputs and checks, and builds `packages/`. Every host gets `generic.base`, its `_hardware-configuration.nix` and its secrets file `secrets/<host>.yaml` from here. |
-| `packages/` | Flake packages, one per `<name>.nix`, grouped by family (`os/`, `niri/`, `nvim/`). Modules use `inputs.self.packages.${system}.<name>`. |
+| `packages/` | Flake packages, one per `<name>.nix`, grouped by family (`os/`, `niri/`, `nvim/`, `paseo/`). Modules use `inputs.self.packages.${system}.<name>`. |
 | `lib/` | Plain Nix values shared across `modules/`, `packages/` and `tests/` (e.g. IANA address ranges). |
 | `tests/` | NixOS VM tests (run as flake checks). |
 
