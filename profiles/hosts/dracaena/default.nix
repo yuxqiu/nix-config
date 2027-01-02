@@ -55,6 +55,11 @@
           config.flake.modules.homeManager.agents
           config.flake.modules.homeManager.rex
 
+          # nix: agents update this repo from here
+          config.flake.modules.homeManager.nix
+          config.flake.modules.homeManager.nix-update
+          config.flake.modules.homeManager.os
+
           # user
           config.flake.modules.homeManager.dracaena
         ];

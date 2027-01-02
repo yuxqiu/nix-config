@@ -1,5 +1,29 @@
 # Decisions
 
+## 2027-01-02 — Axel dropped; unused modules, `~/.local/share/dankcal` and visible password prompts stay (replaces "Axel on cedrus…", 2026-12-07)
+
+- Axel was removed on purpose (owner): no module, flake input or kept path is left.
+- `~/.local/share/dankcal` stays kept in `modules/desktop/dms/dms.nix` although Dank Calendar is not installed (owner).
+- niri does not hide password prompts from screen sharing (owner).
+- The VS Code, Zed, Java, Solidity and Sage modules stay although no host includes them (owner).
+
+## 2027-01-02 — Hosts are checked on dracaena without building them whole; x86_64 emulation there
+
+- What (owner): agents on dracaena will update this repo. They evaluate every host, pin nixpkgs packages that cache.nixos.org lacks, and build only the packages that changed (RUNBOOK, "Check every host on a small machine"). `profiles/hosts/dracaena/binfmt.nix` adds QEMU user-mode emulation of x86_64.
+- Why: cedrus's system is 40.2 GiB (`nix path-info -S`), more than the disk space available. Evaluating and asking the cache need no emulation; building cedrus's own packages and repackaged downloads (Slack, Zoom) does, also for their fixed-output downloads.
+- Dynamic QEMU, not `preferStaticEmulators`: nothing there runs x86_64 programs in another root, and `pkgsStatic.qemu-user` for aarch64 is not on cache.nixos.org while `qemu-user` is.
+- Accepted: any x86_64 program now runs on dracaena through QEMU, with the rights of the user who starts it.
+- Evidence: evaluated on the commit before the agent-browser pin, the procedure lists exactly `agent-browser-0.45.0` for dracaena; on the tree with the pin it lists nothing. dracaena evaluates with `extra-platforms = x86_64-linux`. Not run: an x86_64 build on dracaena.
+- dracaena also gets `os-update` (which runs `prune-pins`) and keeps `~/.cache/nix`: fetched inputs would otherwise fill the tmpfs root, which is memory. Cost: a full build fetches 9.5 GiB instead of 5.1, since nix-update-git and mvs are compiled there.
+- `bot` may read the private `nix-secrets` (owner), which `nix flake update` fetches, with the login key loaded by `pass-ssh`. A hijacked agent can then read it; this flake takes the proxy's domain and the ACME email from it.
+- Rejected: cedrus as a remote builder (a laptop, often off); automatic garbage collection during builds with `min-free` (dropped by the owner before).
+
+## 2027-01-02 — agent-browser pinned
+
+- What: agent-browser 0.41.1 at nixpkgs `c4761e97a7a1` (2026-12-28), for all hosts.
+- Why: 0.45.0 fails on aarch64 (https://hydra.nixos.org/build/358966299), test `install_rejects_an_invalid_explicit_ca_before_network_or_daemon`, so dracaena compiled it. `run_install` has a branch of its own for aarch64 Linux before the certificate is read (`cli/src/install.rs`), the likely cause.
+- Evidence: 0.41.1 is on cache.nixos.org for both architectures; on x86_64 it opened and read a page. `prune-pins` keeps the pin.
+
 ## 2027-01-02 — One name for kept state: `nixos.ephemeral-root` is now `nixos.persistence` (replaces the name chosen in "Module renamed to `nixos.ephemeral-root`…", 2026-11-27; the create-only modes of that entry stay)
 
 - What (owner): `modules/base/persistence.nix` holds both the lists (`persistence.directories`/`files`, in `generic.base`) and the module that wipes `/` and mounts the kept paths (`nixos.persistence`). `docs/persistence.md`, `tests/persistence.nix` and `checks.<system>.persistence` follow. Older entries keep the old name.
@@ -1548,7 +1572,7 @@ Replaces the `localsend-port` part of the round-1 review entry ("LocalSend's por
 - What: `vm-run <template> -A …` and `vm-run attach -A <id>` add `-o ForwardAgent=$SSH_AUTH_SOCK` to that session's ssh only; vm-run's own connections (boot wait, failed units, storage check, umount) never forward. Refused before boot when `SSH_AUTH_SOCK` is not a socket. Completion offers `-A`. THREAT_MODEL "Throwaway VMs" names the accepted risk; RUNBOOK "vm-run".
 - Why: owner wants agent use (pushes, logins) from a VM on request, now that sshure asks before every signature in the terminal the request comes from. `-A` is ssh's own flag for this (ssh(1), OpenSSH 10.6).
 - Evidence: self-checking test against the built launcher (no VM boot here): `-A` without an agent is refused for run and attach and creates no run directory; a bash trace of `attach -A` shows ssh given `ForwardAgent=<socket>` and none without `-A`; completion offers `-A` for templates and attach and ids after `attach -A`. The same test fails on the previous launcher. cedrus builds. Owner confirmed on cedrus: in an `-A` session sshure asks in the `vm-run` terminal; without `-A` the guest has no agent.
-- Not yet: forwarding only chosen keys (`--agent-key`): needs a restricted per-session socket from sshure, forwarded by path (ssh_config(5): `ForwardAgent` takes a socket path). Rejected for that: a separate filter proxy (not in nixpkgs, a second agent-protocol parser), `ssh-add -h` destination constraints (global, at load time, not per session).
+- Forwarding only chosen keys (`--agent-key`): dropped 2027-01-02 (owner: not to rely on sshure for it). It needs a restricted per-session socket from sshure, forwarded by path (ssh_config(5): `ForwardAgent` takes a socket path). Rejected for that: a separate filter proxy (not in nixpkgs, a second agent-protocol parser), `ssh-add -h` destination constraints (global, at load time, not per session).
 
 ## 2026-12-24 — Tern not packaged
 

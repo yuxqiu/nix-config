@@ -18,6 +18,10 @@
 
 Run `os-switch dracaena root@<host>`. The system is built on the server.
 
+The server can also build x86_64 packages under QEMU emulation
+(`profiles/hosts/dracaena/binfmt.nix`), so agents there can check updates for
+every host (RUNBOOK, "Check every host on a small machine").
+
 ## Storage
 
 - Root is on tmpfs (`nixos.persistence`).

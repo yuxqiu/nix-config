@@ -329,6 +329,9 @@ when the unit runs as the agent account.
   ssh-agent is the account's own process: another one can listen on its socket
   and receive the keys that `pass-ssh` adds. Only the keys named in that run are
   lost, not the login.
+- **A hijacked agent can read the private `nix-secrets` repository** while the
+  bot's login key is loaded: updating this flake's inputs there needs it. This
+  flake reads only the proxy's domain and the ACME email from it.
 - **Root on the server can read the login while it exists**, so a kernel exploit
   in those minutes reaches every vault.
 

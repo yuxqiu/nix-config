@@ -39,7 +39,7 @@ let
     in
     pkgs.callPackage (base + "/_launcher.nix") {
       inherit (production) sources;
-      guest = definition.guest;
+      inherit (definition) guest;
       templates.${label} = {
         inherit (m) mem vcpu;
         inherit (c.vm-run) storage;
