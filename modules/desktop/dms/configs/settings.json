@@ -387,7 +387,7 @@
       "type": "regex"
     }
   ],
-  "launcherEnterAction": "launch",
+  "launcherEnterAction": "focus",
   "niriOverviewLauncherStyle": "full",
   "dankLauncherV2Size": "compact",
   "dankLauncherV2ShowFooter": true,
